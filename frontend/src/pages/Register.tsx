@@ -36,6 +36,8 @@ export default function Register() {
   const [cargando, setCargando] = useState(false)
   // Correo al que se mandó el enlace de activación
   const [enviadoA, setEnviadoA] = useState<string | null>(null)
+  // El correo ya tiene una cuenta: se ofrece entrar o recuperar la contraseña
+  const [yaRegistrado, setYaRegistrado] = useState(false)
 
   function limpiar(campo: Campo) {
     setErrores((e) => ({ ...e, [campo]: undefined }))
@@ -53,6 +55,7 @@ export default function Register() {
     if (!e.password && password !== confirm) e.confirm = "Las contraseñas no coinciden"
     setErrores(e)
     setError("")
+    setYaRegistrado(false)
     if (Object.keys(e).length > 0) return
     setCargando(true)
     try {
@@ -73,8 +76,14 @@ export default function Register() {
       const mensaje = err instanceof Error ? err.message : "No se pudo crear la cuenta"
       // Si el backend rechaza un campo (nombres, apellidos o contraseña), el error va en él
       const campo = err instanceof ApiError ? err.datos.campo : undefined
-      if (campo === "password" || campo === "nombres" || campo === "apellidos") {
+      if (
+        campo === "password" ||
+        campo === "nombres" ||
+        campo === "apellidos" ||
+        campo === "email"
+      ) {
         setErrores({ [campo]: mensaje })
+        setYaRegistrado(err instanceof ApiError && err.datos.codigo === "correo_registrado")
       } else setError(mensaje)
       setCargando(false)
     }
@@ -174,6 +183,15 @@ export default function Register() {
           required
         />
       </Form>
+      {yaRegistrado && (
+        <div className="flex flex-col gap-2 rounded-lg bg-surface-2 p-4 text-sm text-primary">
+          <p>Si es tu correo, entra con tu contraseña o pide una nueva.</p>
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            <EnlaceAcceso a="/login">Iniciar sesión</EnlaceAcceso>
+            <EnlaceAcceso a="/forgot-password">¿Olvidaste tu contraseña?</EnlaceAcceso>
+          </p>
+        </div>
+      )}
     </PaginaAcceso>
   )
 }

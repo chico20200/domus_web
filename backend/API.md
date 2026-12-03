@@ -154,6 +154,7 @@ Crea un usuario nuevo en Supabase Auth. Con "Confirm email" activado en Supabase
 - 201: `{ message, confirmacion_pendiente, user: { id, email } }`; `confirmacion_pendiente` es `true` cuando no se abrió sesión y hay que confirmar el correo
 - 429: `{ error }` si Supabase limita el envío de correos
 - 400: `{ error, campo? }` si faltan campos, los nombres o apellidos no cumplen la regla (`campo: "nombres"` o `"apellidos"`), la contraseña no cumple la política (`campo: "password"`) o Supabase rechaza el registro
+- 409: `{ error: 'Ya existe una cuenta con este correo', campo: 'email', codigo: 'correo_registrado' }` si el correo ya tiene una cuenta confirmada (Supabase no envía nada en ese caso). Con una cuenta sin confirmar responde 201 y llega otro enlace.
 
 ### POST /api/auth/login
 
