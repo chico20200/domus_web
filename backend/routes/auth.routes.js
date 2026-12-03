@@ -4,6 +4,7 @@ const router = express.Router()
 const supabaseAuth = require("../config/supabaseAuth")
 const verifyToken = require("../middlewares/auth.middleware")
 const { validarContrasena } = require("../utils/contrasena")
+const { errorNombres, limpiarNombres } = require("../utils/nombres")
 const { leerBloqueo, responderBloqueada } = require("../utils/cuentaSistema")
 
 const LIMITE_CORREOS =
@@ -11,20 +12,32 @@ const LIMITE_CORREOS =
 
 // POST /api/auth/register
 router.post("/register", async (req, res) => {
-  const { email, password } = req.body
+  const { email, password, nombres, apellidos } = req.body
 
   if (!email || !password) {
     return res.status(400).json({ error: "Email y contraseña son requeridos" })
+  }
+  // Nombres y apellidos en dos campos desde el registro (Etapa 8, T1)
+  for (const [campo, valor] of [
+    ["nombres", nombres],
+    ["apellidos", apellidos],
+  ]) {
+    const mensaje = errorNombres(valor, campo)
+    if (mensaje) return res.status(400).json({ error: mensaje, campo })
   }
   const errorContrasena = validarContrasena(password)
   if (errorContrasena) return res.status(400).json({ error: errorContrasena, campo: "password" })
 
   // Con "Confirm email" activado en Supabase, signUp no abre sesión: manda el correo
-  // con el enlace de activación, que vuelve a /login (HU-A01)
+  // con el enlace de activación, que vuelve a /login (HU-A01). Los nombres y apellidos
+  // van en los metadatos; handle_new_user los copia al perfil (migración 027).
   const { data, error } = await supabaseAuth.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: `${process.env.FRONTEND_URL}/login` },
+    options: {
+      emailRedirectTo: `${process.env.FRONTEND_URL}/login`,
+      data: { nombres: limpiarNombres(nombres), apellidos: limpiarNombres(apellidos) },
+    },
   })
 
   if (error) {

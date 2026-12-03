@@ -75,7 +75,7 @@ Con el token de la persona y la clave pública se puede hablar directo con Supab
 - Fichas: cédula ecuatoriana válida, teléfono y correo con forma correcta. Se guardan solo los dígitos. Una ficha antigua se puede editar sin tocar su cédula.
 - Créditos: monto mayor a 0, tasa anual de 0,01 % a 100 %, plazo de 1 a 120 meses. La base calcula el total, la cuota y el saldo, y la solicitud nace `pendiente`. Cambios de estado permitidos: `pendiente → activo` (al aprobar, con fechas) y `activo ↔ vencido`. `pagado` lo pone el último pago.
 - Cuentas: nacen activas y en 0. Solo se cierran con saldo 0.
-- Perfil: nombre de al menos 6 letras, teléfono de 10 dígitos, foto con dirección `https`.
+- Perfil: nombres y apellidos por separado, cada uno de 3 a 60 letras (`027`; el nombre completo lo arma la base y no se escribe), teléfono de 10 dígitos. La foto la pone `poner_foto_perfil` (`012`).
 
 Una regla incumplida responde `400` con el mismo mensaje del formulario. El backend revisa antes lo que la base no ve, como los tres decimales (una columna `numeric(12,2)` los redondea sin avisar) o un plazo con decimales.
 
@@ -149,10 +149,10 @@ Las pruebas `backend/pruebas/aislamiento.sql` y `backend/pruebas/validacion.sql`
 Crea un usuario nuevo en Supabase Auth. Con "Confirm email" activado en Supabase, la cuenta no entra hasta abrir el enlace del correo, que vuelve a `${FRONTEND_URL}/login`. Si el correo ya tenía cuenta, la respuesta es la misma (no se revela qué correos están registrados).
 
 - Auth: No
-- Body: `{ email, password }`. La contraseña: al menos 8 caracteres, con letras y números (`utils/contrasena.js`)
+- Body: `{ email, password, nombres, apellidos }`. La contraseña: al menos 8 caracteres, con letras y números (`utils/contrasena.js`). Nombres y apellidos (Etapa 8, T1): obligatorios, solo letras, espacios, apóstrofo y guion, de 3 a 60 caracteres cada uno (`utils/nombres.js`); van en los metadatos de `signUp` y `handle_new_user` los copia al perfil (migración `027`)
 - 201: `{ message, confirmacion_pendiente, user: { id, email } }`; `confirmacion_pendiente` es `true` cuando no se abrió sesión y hay que confirmar el correo
 - 429: `{ error }` si Supabase limita el envío de correos
-- 400: `{ error, campo? }` si faltan campos, la contraseña no cumple la política (`campo: "password"`) o Supabase rechaza el registro
+- 400: `{ error, campo? }` si faltan campos, los nombres o apellidos no cumplen la regla (`campo: "nombres"` o `"apellidos"`), la contraseña no cumple la política (`campo: "password"`) o Supabase rechaza el registro
 
 ### POST /api/auth/login
 
@@ -208,16 +208,16 @@ Devuelve el perfil del usuario autenticado, el estado de su cuenta y si administ
 - 200: `{ profile, estado_cuenta: { estado, motivo, desde, cajas_activas }, es_admin_sistema }`
 - `estado`: `'activa'` (miembro de al menos una caja) o `'inactiva'` (de ninguna). Los otros dos estados, `'pendiente'` (correo sin confirmar) y `'bloqueada'` (con `motivo` y `desde`), no llegan aquí porque esas cuentas no pasan la autenticación; se ven en el login y en el panel de administración.
 
-- `profile`: `{ id, nombre, telefono, foto_url }`. `foto_url` es un enlace firmado a la foto de perfil, válido por una hora, o `null` si no hay foto (T17).
+- `profile`: `{ id, nombres, apellidos, nombre, telefono, foto_url }`. `nombre` es el nombre completo, que arma la base con nombres y apellidos (columna generada, migración `027`). `foto_url` es un enlace firmado a la foto de perfil, válido por una hora, o `null` si no hay foto (T17).
 - 404: `{ error: 'Perfil no encontrado' }`
 
 ### PUT /api/profiles/me
 
 Actualiza el perfil propio.
 
-- Body (todos opcionales): `{ nombre, telefono }`. La foto va por `PUT /me/foto`; un `foto_url` en el cuerpo se ignora.
+- Body (al menos uno): `{ nombres?, apellidos?, telefono? }`. La foto va por `PUT /me/foto`; un `foto_url` o un `nombre` en el cuerpo se ignoran.
 - 200: `{ message, profile }`
-- 400: `{ error }` si no se envía ningún campo, o si el nombre o el teléfono no son válidos (lo dice la base)
+- 400: `{ error }` si no se envía ningún campo, o si los nombres, los apellidos o el teléfono no son válidos (lo dice la base)
 
 ### PUT /api/profiles/me/foto · DELETE /api/profiles/me/foto
 

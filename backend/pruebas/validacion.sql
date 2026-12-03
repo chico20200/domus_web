@@ -8,7 +8,7 @@
 -- NO DEJA RASTRO y no depende de los datos de la base, igual que aislamiento.sql.
 --
 -- CÓMO SE CORRE: Supabase → SQL Editor, pegar el archivo y ejecutarlo. El resultado sale
--- como mensaje de error: "VALIDACION: 45 de 45 casos pasan" y la lista de casos.
+-- como mensaje de error: "VALIDACION: N de N casos pasan" y la lista de casos.
 
 begin;
 
@@ -67,6 +67,16 @@ declare
 begin
   insert into auth.users (id, email, aud, role)
   values (tes, 'tes.validacion@prueba.domus', 'authenticated', 'authenticated');
+
+  -- Registro (027): el perfil nace con los nombres y apellidos que manda signUp
+  insert into auth.users (id, email, aud, role, raw_user_meta_data)
+  values ('d0000000-0000-4000-8000-00000000000b', 'registro.validacion@prueba.domus',
+          'authenticated', 'authenticated', '{"nombres": "  Rosa   Elena ", "apellidos": "Paz Mora"}');
+  perform pg_temp.anotar('Registro: el perfil nace con sus nombres y apellidos, limpios',
+    (select nombres || '|' || apellidos || '|' || nombre from public.profiles
+      where id = 'd0000000-0000-4000-8000-00000000000b') = 'Rosa Elena|Paz Mora|Rosa Elena Paz Mora',
+    coalesce((select nombre from public.profiles where id = 'd0000000-0000-4000-8000-00000000000b'), 'sin perfil'));
+
   perform pg_temp.como(tes);
   v := public.crear_caja('Caja de validación', 'Prueba de reglas', '2025-01-01', 1, 12, 'prueba');
   caja := (v->>'id')::uuid;
@@ -188,18 +198,28 @@ begin
   perform pg_temp.anotar('Cerrar una cuenta en 0: cerrada y con fecha de cierre', e = 'sin error' and t = 'cerrada true', e || ' → ' || coalesce(t, 'nada'));
 
   -- Perfil
-  e := pg_temp.error_de(format('update public.profiles set nombre = ''Ana'' where id = %L', i.tes));
-  perform pg_temp.anotar('Perfil con nombre de 3 letras: rechazado', e = 'DM400', e);
-  e := pg_temp.error_de(format('update public.profiles set nombre = ''Ana María 2'' where id = %L', i.tes));
-  perform pg_temp.anotar('Perfil con números en el nombre: rechazado', e = 'DM400', e);
+  -- Desde 027 (Etapa 8, T1): nombres y apellidos aparte, cada uno con al menos 3 caracteres
+  e := pg_temp.error_de(format('update public.profiles set nombres = ''Al'' where id = %L', i.tes));
+  perform pg_temp.anotar('Perfil con nombres de 2 letras: rechazado', e = 'DM400', e);
+  e := pg_temp.error_de(format('update public.profiles set apellidos = ''.'' where id = %L', i.tes));
+  perform pg_temp.anotar('Perfil con apellidos que no son letras: rechazado', e = 'DM400', e);
+  e := pg_temp.error_de(format('update public.profiles set nombres = ''Ana María 2'' where id = %L', i.tes));
+  perform pg_temp.anotar('Perfil con números en los nombres: rechazado', e = 'DM400', e);
+  e := pg_temp.error_de(format('update public.profiles set nombre = ''Ana Ruiz'' where id = %L', i.tes));
+  -- 428C9: columna generada; la base no deja escribirla
+  perform pg_temp.anotar('Perfil: el nombre completo no se escribe, sale de nombres y apellidos', e in ('42501', '428C9'), e);
   e := pg_temp.error_de(format('update public.profiles set telefono = ''099123456'' where id = %L', i.tes));
   perform pg_temp.anotar('Perfil con teléfono de 9 dígitos: rechazado', e = 'DM400', e);
   -- Desde 012 (T17) la foto es una ruta en Storage que pone poner_foto_perfil (ver fotos.sql)
   e := pg_temp.error_de(format('update public.profiles set foto = ''otra/a.png'' where id = %L', i.tes));
   perform pg_temp.anotar('Perfil: la ruta de la foto no se escribe a mano', e = '42501', e);
-  e := pg_temp.error_de(format('update public.profiles set nombre = ''  María   José O''''Neil '', telefono = ''099 123 4567'' where id = %L', i.tes));
-  t := (select nombre || ' ' || telefono from public.profiles where id = i.tes);
-  perform pg_temp.anotar('Perfil válido: se guarda limpio', e = 'sin error' and t = 'María José O''Neil 0991234567', e || ' → ' || coalesce(t, 'nada'));
+  e := pg_temp.error_de(format('update public.profiles set nombres = ''  María   José '', apellidos = '' O''''Neil  Ruiz-Tagle'', telefono = ''099 123 4567'' where id = %L', i.tes));
+  t := (select nombres || '|' || apellidos || '|' || nombre || '|' || telefono from public.profiles where id = i.tes);
+  perform pg_temp.anotar('Perfil válido: se guarda limpio y arma el nombre completo', e = 'sin error' and t = 'María José|O''Neil Ruiz-Tagle|María José O''Neil Ruiz-Tagle|0991234567', e || ' → ' || coalesce(t, 'nada'));
+  e := pg_temp.error_de(format('update public.profiles set nombres = ''Edu'' where id = %L', i.tes));
+  perform pg_temp.anotar('Perfil con nombres de 3 letras: aceptado', e = 'sin error', e);
+  e := pg_temp.error_de(format('update public.profiles set apellidos = ''  '' where id = %L', i.tes));
+  perform pg_temp.anotar('Perfil: borrar los apellidos ya escritos: rechazado', e = 'DM400', e);
   e := pg_temp.error_de(format('update public.profiles set created_at = now() where id = %L', i.tes));
   perform pg_temp.anotar('Perfil: otras columnas no se editan', e = '42501', e);
 

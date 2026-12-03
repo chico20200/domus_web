@@ -80,9 +80,9 @@ begin
   perform pg_temp.anotar('Perfil: quitarla', t = 'null' and r->>'anterior' = coord || '/b.jpg', t);
   e := pg_temp.error_de(format('update public.profiles set foto = %L where id = %L', otro || '/x.jpg', coord));
   perform pg_temp.anotar('Perfil: nadie escribe la ruta a mano', e = '42501', e);
-  e := pg_temp.error_de(format('update public.profiles set nombre = %L where id = %L', 'Ana', coord));
+  e := pg_temp.error_de(format('update public.profiles set nombres = %L where id = %L', 'Al', coord));
   perform pg_temp.anotar('Perfil: el nombre se sigue validando', e = 'DM400', e);
-  e := pg_temp.error_de(format('update public.profiles set nombre = %L where id = %L', 'Carmen Ruiz', coord));
+  e := pg_temp.error_de(format('update public.profiles set nombres = %L, apellidos = %L where id = %L', 'Carmen', 'Ruiz', coord));
   perform pg_temp.anotar('Perfil: y se sigue editando', e = 'sin error', e);
 
   -- Caja

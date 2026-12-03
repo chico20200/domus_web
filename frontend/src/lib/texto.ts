@@ -23,6 +23,20 @@ export function coincideSocio(
   return normalizar(`${socio.nombre} ${socio.apellido} ${socio.cedula ?? ""}`).includes(consulta)
 }
 
+/**
+ * Iniciales de una cuenta: la del primer nombre y la del primer apellido ("María José
+ * Ruiz Tagle" → "MR"). Sin apellidos, las dos primeras del nombre; sin nada, la del correo.
+ */
+export function inicialesCuenta(
+  datos: { nombres?: string | null; apellidos?: string | null } | null | undefined,
+  correo = "",
+) {
+  const apellido = datos?.apellidos?.trim().split(/\s+/)[0] ?? ""
+  if (!apellido) return iniciales(datos?.nombres, correo)
+  const nombre = datos?.nombres?.trim().split(/\s+/)[0] ?? ""
+  return iniciales([nombre, apellido].filter(Boolean).join(" "), correo)
+}
+
 /** Dos iniciales del nombre, o la primera letra del correo si no hay nombre */
 export function iniciales(nombre: string | null | undefined, correo = "") {
   const limpio = nombre?.trim()

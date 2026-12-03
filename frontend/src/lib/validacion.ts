@@ -51,15 +51,28 @@ export function validarCorreo(valor: string): string {
 }
 
 /**
- * Nombre completo del perfil (HU016): al menos 6 caracteres y solo letras, con espacios,
- * tildes, ñ, apóstrofo y guion ("María José", "O'Neil", "Ruiz-Tagle").
+ * Nombres o apellidos de una cuenta (Etapa 8, T1–T2; migración 027): obligatorios, solo
+ * letras, con espacios, tildes, ñ, apóstrofo y guion ("María José", "O'Neil",
+ * "Ruiz-Tagle"), de 3 a 60 caracteres. La misma regla validan el backend
+ * (backend/utils/nombres.js) y la base (private.validar_nombres).
  */
-export function validarNombrePerfil(valor: string): string {
-  const n = valor.trim().replace(/\s+/g, " ")
-  if (!n) return "Escribe tu nombre"
-  if (!/^[\p{L}][\p{L}' -]*$/u.test(n)) return "Usa solo letras y espacios"
-  if (n.length < 6) return "Escribe al menos 6 caracteres"
+export function validarNombres(valor: string, que: "nombres" | "apellidos"): string {
+  const n = limpiarNombres(valor)
+  if (!n) return `Escribe tus ${que}`
+  if (!/^[\p{L}][\p{L}' -]*$/u.test(n)) return `Tus ${que} llevan solo letras y espacios`
+  if (n.length < 3) return `Tus ${que} tienen al menos 3 caracteres`
+  if (n.length > 60) return `Tus ${que} tienen hasta 60 caracteres`
   return ""
+}
+
+/** Sin espacios al inicio ni al final, y uno solo entre palabras */
+export function limpiarNombres(valor: string) {
+  return valor.trim().replace(/\s+/g, " ")
+}
+
+/** Lo que se puede teclear en nombres y apellidos: letras, espacio, apóstrofo y guion */
+export function filtrarNombres(valor: string) {
+  return valor.replace(/[^\p{L}' -]/gu, "")
 }
 
 /** Teléfono del perfil (HU016): opcional, y si se escribe, exactamente 10 dígitos */

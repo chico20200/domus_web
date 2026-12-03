@@ -11,20 +11,23 @@ import { TextField } from "../components/TextField"
 import { Button } from "../components/Button"
 import { IndicadorContrasena } from "../components/IndicadorContrasena"
 import { ReenviarConfirmacion } from "./acceso/ReenviarConfirmacion"
-import { validarContrasena, validarCorreo } from "../lib/validacion"
+import { CamposNombres, type ValorNombres } from "../components/CamposNombres"
+import { limpiarNombres, validarContrasena, validarCorreo, validarNombres } from "../lib/validacion"
 
 /**
- * Crear cuenta (HU-A01). La contraseña sigue la política de 8 caracteres con letras y
+ * Crear cuenta (HU-A01). Nombres y apellidos en dos campos (Etapa 8, T2): así la cuenta
+ * nace con su nombre y el perfil lo muestra desde el primer día. La contraseña sigue la política de 8 caracteres con letras y
  * números, con el indicador de fortaleza debajo. La cuenta no entra hasta confirmar el
  * correo: al registrarse se muestra "Revisa tu correo", con la opción de reenviarlo.
  */
 
-type Campo = "email" | "password" | "confirm"
+type Campo = "nombres" | "apellidos" | "email" | "password" | "confirm"
 
 export default function Register() {
   const navigate = useNavigate()
   const { login } = useAuth()
 
+  const [nombres, setNombres] = useState<ValorNombres>({ nombres: "", apellidos: "" })
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
@@ -40,6 +43,10 @@ export default function Register() {
 
   async function crear() {
     const e: Partial<Record<Campo, string>> = {}
+    if (validarNombres(nombres.nombres, "nombres"))
+      e.nombres = validarNombres(nombres.nombres, "nombres")
+    if (validarNombres(nombres.apellidos, "apellidos"))
+      e.apellidos = validarNombres(nombres.apellidos, "apellidos")
     if (!email.trim()) e.email = "Escribe tu correo"
     else if (validarCorreo(email)) e.email = validarCorreo(email)
     if (validarContrasena(password)) e.password = validarContrasena(password)
@@ -49,7 +56,12 @@ export default function Register() {
     if (Object.keys(e).length > 0) return
     setCargando(true)
     try {
-      const r = await authService.register({ email: email.trim(), password })
+      const r = await authService.register({
+        email: email.trim(),
+        password,
+        nombres: limpiarNombres(nombres.nombres),
+        apellidos: limpiarNombres(nombres.apellidos),
+      })
       if (r.confirmacion_pendiente) {
         setEnviadoA(email.trim())
         return
@@ -59,9 +71,10 @@ export default function Register() {
       navigate("/perfil", { replace: true })
     } catch (err) {
       const mensaje = err instanceof Error ? err.message : "No se pudo crear la cuenta"
-      // Si el backend rechaza la contraseña, el error va en ese campo
-      if (err instanceof ApiError && err.datos.campo === "password") {
-        setErrores({ password: mensaje })
+      // Si el backend rechaza un campo (nombres, apellidos o contraseña), el error va en él
+      const campo = err instanceof ApiError ? err.datos.campo : undefined
+      if (campo === "password" || campo === "nombres" || campo === "apellidos") {
+        setErrores({ [campo]: mensaje })
       } else setError(mensaje)
       setCargando(false)
     }
@@ -108,6 +121,13 @@ export default function Register() {
         error={error}
         actions={<Button type="submit" label="Crear cuenta" loading={cargando} fullWidth />}
       >
+        <CamposNombres
+          valor={nombres}
+          onChange={setNombres}
+          errores={errores}
+          onEditar={limpiar}
+          autoFocus
+        />
         <TextField
           label="Correo electrónico"
           type="email"
@@ -122,7 +142,6 @@ export default function Register() {
           icon={Mail}
           error={errores.email}
           required
-          autoFocus
         />
         <div className="flex flex-col gap-2">
           <TextField
