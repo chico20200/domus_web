@@ -108,7 +108,10 @@ router.post("/login", async (req, res) => {
 })
 
 // POST /api/auth/resend-confirmation
-// Reenvía el correo de confirmación si el usuario no lo recibió
+// Reenvía el correo de confirmación si el usuario no lo recibió.
+// Desde la Etapa 8 (T10) el login lo ofrece también cuando la contraseña falla, con el
+// correo que se escribió: la respuesta es la misma exista o no una cuenta sin confirmar
+// con ese correo, para no revelar cuáles existen. Solo el límite de envíos se dice.
 router.post("/resend-confirmation", async (req, res) => {
   const { email } = req.body
 
@@ -126,10 +129,11 @@ router.post("/resend-confirmation", async (req, res) => {
     if (error.code === "over_email_send_rate_limit" || error.status === 429) {
       return res.status(429).json({ error: LIMITE_CORREOS })
     }
-    return res.status(400).json({ error: error.message })
+    // Cuenta ya confirmada, correo mal escrito u otro: queda en el registro del servidor
+    console.error("resend-confirmation:", error.code ?? error.status, error.message)
   }
 
-  return res.json({ message: "Correo de confirmación reenviado" })
+  return res.json({ message: "Si hay una cuenta sin confirmar con ese correo, se envió el enlace" })
 })
 
 // POST /api/auth/forgot-password

@@ -172,8 +172,8 @@ Reenvía el correo de confirmación de registro (el enlace vuelve a `${FRONTEND_
 
 - Auth: No
 - Body: `{ email }`
-- 200: `{ message }`
-- 400: `{ error }`
+- 200: `{ message }` siempre que no se pase el límite, exista o no una cuenta sin confirmar con ese correo (no revela qué correos tienen cuenta; Etapa 8, T10)
+- 400: `{ error }` sin correo
 - 429: `{ error }` si se pidieron demasiados correos seguidos
 
 ### POST /api/auth/forgot-password

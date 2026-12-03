@@ -5,6 +5,10 @@ import { authService } from "../../api/auth.service"
 /**
  * Reenviar el correo de activación de una cuenta (HU-A01). Después de cada envío espera
  * un minuto antes de permitir otro, el mismo límite que pone Supabase por correo.
+ *
+ * El aviso no afirma que el correo salió: el backend responde igual exista o no una cuenta
+ * sin confirmar con ese correo (Etapa 8, T10), porque el login lo ofrece también cuando
+ * la contraseña falla.
  */
 
 const ESPERA_SEGUNDOS = 60
@@ -25,7 +29,10 @@ export function ReenviarConfirmacion({ email }: { email: string }) {
     setResultado(null)
     try {
       await authService.resendConfirmation(email)
-      setResultado({ ok: true, texto: `Te enviamos otro correo a ${email}.` })
+      setResultado({
+        ok: true,
+        texto: `Si la cuenta de ${email} está sin confirmar, te llega otro enlace en unos minutos. Revisa también el correo no deseado.`,
+      })
       setEspera(ESPERA_SEGUNDOS)
     } catch (err) {
       setResultado({

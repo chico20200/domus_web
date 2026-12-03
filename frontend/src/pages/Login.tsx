@@ -53,6 +53,8 @@ export default function LoginPage() {
   const [cargando, setCargando] = useState(false)
   // Correo de una cuenta que existe pero no está activada
   const [sinConfirmar, setSinConfirmar] = useState<string | null>(null)
+  // Correo con el que falló la contraseña: quizá es una cuenta nueva sin confirmar (T10)
+  const [quizaNueva, setQuizaNueva] = useState<string | null>(null)
   // Resultado del enlace de activación, si se llegó desde el correo
   const [aviso] = useState(avisoDelEnlace)
 
@@ -68,6 +70,7 @@ export default function LoginPage() {
     setErrores(e)
     setError("")
     setSinConfirmar(null)
+    setQuizaNueva(null)
     if (e.email || e.password) return
     setCargando(true)
     try {
@@ -76,9 +79,13 @@ export default function LoginPage() {
     } catch (err) {
       // El backend responde 401 igual para correo inexistente y contraseña mala (no revela
       // qué cuentas existen); el mensaje va para el formulario entero
-      if (err instanceof ApiError && err.status === 401)
+      // Supabase solo dice "sin confirmar" con la contraseña correcta; si falló, quien acaba
+      // de crear la cuenta no sabría que le falta confirmar (revisión del 50 %, T10). Se le
+      // ofrece reenviar el enlace sin decir si el correo tiene cuenta.
+      if (err instanceof ApiError && err.status === 401) {
         setError("El correo o la contraseña no son correctos")
-      else if (err instanceof ApiError && err.datos.codigo === "cuenta_bloqueada") {
+        setQuizaNueva(email.trim())
+      } else if (err instanceof ApiError && err.datos.codigo === "cuenta_bloqueada") {
         // La contraseña es correcta pero la administración bloqueó la cuenta
         const motivo = typeof err.datos.motivo === "string" ? err.datos.motivo : ""
         setError(
@@ -161,6 +168,15 @@ export default function LoginPage() {
         />
       </Form>
       {sinConfirmar && <ReenviarConfirmacion email={sinConfirmar} />}
+      {quizaNueva && (
+        <div className="flex flex-col gap-3 rounded-lg bg-surface-2 p-4">
+          <p className="text-sm text-primary">
+            <span className="font-medium">¿Acabas de crear la cuenta?</span> Antes de entrar, abre
+            el enlace que te enviamos al correo para confirmarla. Si no te llegó, pide otro.
+          </p>
+          <ReenviarConfirmacion email={quizaNueva} />
+        </div>
+      )}
     </PaginaAcceso>
   )
 }
