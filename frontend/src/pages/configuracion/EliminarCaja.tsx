@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { CheckCircle2, CircleDashed, Trash2 } from "lucide-react"
+import { CheckCircle2, ChevronDown, CircleDashed, Trash2 } from "lucide-react"
 import { Panel } from "../../components/Panel"
 import { Button } from "../../components/Button"
 import { Modal } from "../../components/Modal"
@@ -22,6 +22,10 @@ import { AYUDA } from "../../lib/ayuda"
  * falta nada. Confirmar pide escribir el nombre de la caja. La base vuelve a comprobarlo
  * todo al eliminarla (migración 024). No se borra nada: la caja queda eliminada, con sus
  * datos, y sus miembros la ven así en Mis cajas (T11).
+ *
+ * Plegado (Etapa 8, T8): en una caja nueva todo sale en verde y con el botón rojo listo,
+ * y en la primera visita eso se leía como una invitación. Ahora el panel solo explica y
+ * ofrece revisar; los requisitos se piden al abrirlo.
  */
 
 interface Requisito {
@@ -67,6 +71,38 @@ function requisitos(r: RequisitosEliminarCaja): Requisito[] {
 }
 
 export function EliminarCaja({ cajaId, nombreCaja }: { cajaId: string; nombreCaja: string }) {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <Panel
+      titulo="Eliminar la caja"
+      ayuda={AYUDA.eliminarCaja}
+      descripcion="Al final de su vida, cuando todos sus socios salieron con su liquidación. Nadie podrá registrar nada más en ella; sus datos se conservan y sus miembros la verán como caja eliminada."
+    >
+      {abierto ? (
+        <Requisitos cajaId={cajaId} nombreCaja={nombreCaja} onCerrar={() => setAbierto(false)} />
+      ) : (
+        <div>
+          <Button
+            label="Revisar si se puede eliminar"
+            variant="secondary"
+            icon={ChevronDown}
+            onClick={() => setAbierto(true)}
+          />
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+function Requisitos({
+  cajaId,
+  nombreCaja,
+  onCerrar,
+}: {
+  cajaId: string
+  nombreCaja: string
+  onCerrar: () => void
+}) {
   const cargar = useCallback(() => cajasService.requisitosEliminar(cajaId), [cajaId])
   const { datos, cargando, error, recargar } = useDatos(cargar)
   const [confirmando, setConfirmando] = useState(false)
@@ -75,11 +111,7 @@ export function EliminarCaja({ cajaId, nombreCaja }: { cajaId: string; nombreCaj
   const faltan = lista.filter((r) => !r.listo).length
 
   return (
-    <Panel
-      titulo="Eliminar la caja"
-      ayuda={AYUDA.eliminarCaja}
-      descripcion="Al final de su vida, cuando todos sus socios salieron con su liquidación. Nadie podrá registrar nada más en ella; sus datos se conservan y sus miembros la verán como caja eliminada."
-    >
+    <>
       {cargando && <LoadingState texto="Revisando lo que falta…" />}
 
       {!cargando && error && (
@@ -141,6 +173,7 @@ export function EliminarCaja({ cajaId, nombreCaja }: { cajaId: string; nombreCaj
               onClick={() => setConfirmando(true)}
             />
             <Button label="Volver a revisar" variant="ghost" onClick={recargar} />
+            <Button label="Ocultar" variant="ghost" onClick={onCerrar} />
           </div>
         </>
       )}
@@ -153,7 +186,7 @@ export function EliminarCaja({ cajaId, nombreCaja }: { cajaId: string; nombreCaj
           onRechazada={recargar}
         />
       )}
-    </Panel>
+    </>
   )
 }
 

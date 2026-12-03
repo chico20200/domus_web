@@ -1,7 +1,7 @@
 // src/pages/DashboardPage.tsx
 import { useCallback, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
-import { CreditCard, History, TrendingUp, Users, Wallet } from "lucide-react"
+import { CreditCard, History, TrendingUp, Users, Banknote } from "lucide-react"
 import { PageShell } from "../components/layout/PageShell"
 import { Button } from "../components/Button"
 import { EnlaceIr } from "../components/EnlaceIr"
@@ -89,7 +89,7 @@ function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
           etiqueta="Ahorros"
           valor={moneda(resumen.saldoTotal)}
           detalle="Saldo de las cuentas activas"
-          icono={Wallet}
+          icono={Banknote}
           destacada
         />
         <StatCard

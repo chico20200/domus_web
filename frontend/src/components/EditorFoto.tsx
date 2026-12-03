@@ -18,7 +18,8 @@ export function EditorFoto({
 }: {
   avatar: ReactNode
   tieneFoto: boolean
-  ayuda: string
+  /** Texto bajo los botones; Mi perfil no lo lleva (Etapa 8, T9) */
+  ayuda?: string
   onSubir: (imagen: Blob) => Promise<void>
   onQuitar: () => Promise<void>
 }) {
@@ -81,7 +82,7 @@ export function EditorFoto({
             />
           )}
         </div>
-        <p className="text-xs text-secondary">{ayuda}</p>
+        {ayuda && <p className="text-xs text-secondary">{ayuda}</p>}
       </div>
       <input
         ref={entrada}

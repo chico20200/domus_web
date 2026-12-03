@@ -95,7 +95,6 @@ export default function ProfilePage() {
             />
           }
           tieneFoto={Boolean(perfil.foto_url)}
-          ayuda="La ven las personas de tus cajas. JPG, PNG o WebP."
           onSubir={async (imagen) => {
             await profileService.subirFoto(imagen)
             await recargar()
