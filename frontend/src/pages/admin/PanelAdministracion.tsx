@@ -45,7 +45,7 @@ type FiltroEstado = "" | EstadoCuentaUsuario
 
 const OPCIONES_ESTADO = [
   { value: "", label: "Todos los estados" },
-  ...(["activa", "inactiva", "pendiente", "bloqueada"] as const).map((e) => ({
+  ...(["activa", "pendiente", "bloqueada"] as const).map((e) => ({
     value: e,
     label: ESTADO_USUARIO[e].etiqueta,
   })),

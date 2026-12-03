@@ -12,7 +12,7 @@ import { useNotif } from "../../context/NotifContext"
 import { ciclosService } from "../../api/ciclos.service"
 import { fecha, hoyISO } from "../../lib/format"
 import { useDatos } from "../../lib/useDatos"
-import { AYUDA_CICLO, DURACIONES, MESES, OPCIONES_MES } from "../../lib/ciclo"
+import { AYUDA_CICLO, DURACIONES, MESES, OPCIONES_MES, ejemploCiclo } from "../../lib/ciclo"
 
 /**
  * Periodo de la caja: fecha de fundación, mes de inicio y duración de cada ciclo.
@@ -179,18 +179,18 @@ export function PeriodoCaja({ cajaId }: { cajaId: string }) {
             required
           />
           <SelectField
-            label="Mes en que inicia cada ciclo"
-            value={mesInicio}
-            onChange={(e) => setMesInicio(e.target.value)}
-            options={OPCIONES_MES}
-            hint={AYUDA_CICLO.mesInicio}
-          />
-          <SelectField
             label="Duración del ciclo"
             value={duracion}
             onChange={(e) => setDuracion(e.target.value)}
             options={opcionesDuracion}
             hint={AYUDA_CICLO.duracion}
+          />
+          <SelectField
+            label="Mes en que inicia cada ciclo"
+            value={mesInicio}
+            onChange={(e) => setMesInicio(e.target.value)}
+            options={OPCIONES_MES}
+            hint={ejemploCiclo(Number(mesInicio), Number(duracion))}
           />
         </Form>
       )}

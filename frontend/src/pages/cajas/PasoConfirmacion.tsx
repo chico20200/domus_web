@@ -49,12 +49,12 @@ export function PasoConfirmacion({ creada, onIrAlDashboard }: Props) {
       </dl>
 
       <p className="text-sm text-secondary">
-        En el dashboard vas a ver los siguientes pasos: registrar las fichas de los socios e invitar
-        al tesorero.
+        En el Inicio de la caja vas a ver los siguientes pasos: registrar las fichas de los socios e
+        invitar al tesorero.
       </p>
 
       <div>
-        <Button label="Ir al dashboard" onClick={onIrAlDashboard} />
+        <Button label="Ir al Inicio" onClick={onIrAlDashboard} />
       </div>
     </PasoAsistente>
   )

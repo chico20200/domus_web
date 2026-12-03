@@ -207,7 +207,6 @@ router.get("/cuentas", async (req, res) => {
         ...calcularEstadoCuenta({
           confirmada: Boolean(u.email_confirmed_at),
           bloqueo: bloqueo[u.id] ?? null,
-          cajasActivas: susCajas.length,
         }),
       }
     })
@@ -293,7 +292,7 @@ router.post("/cuentas/:id/bloqueo", async (req, res) => {
 })
 
 // POST /api/admin/cuentas/:id/restablecimiento  { motivo }
-// Quita el bloqueo. La cuenta vuelve al estado que le corresponda (activa, inactiva o
+// Quita el bloqueo. La cuenta vuelve al estado que le corresponda (activa o
 // pendiente); la historia queda en la bitácora.
 router.post("/cuentas/:id/restablecimiento", async (req, res) => {
   const { motivo, error: errorMotivo } = leerMotivo(req.body)

@@ -11,7 +11,6 @@ import {
   Shield,
   ShieldCheck,
   Trash2,
-  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react"
@@ -34,7 +33,9 @@ import { fecha } from "../lib/format"
 import { UnirseModal } from "./cajas/UnirseModal"
 
 /**
- * Mis cajas: elegir la caja con la que trabajar, crear una o unirse con un código.
+ * Mis cajas: elegir la caja con la que trabajar, crear una o unirse con un código. Es la
+ * página de las cajas de la cuenta y el rol en cada una; desde la Etapa 8 (T4) eso ya no
+ * se repite en Mi perfil, que queda solo con los datos de la persona.
  * Crear y unirse tienen el mismo peso (HU004). Crear lleva al asistente de /cajas/nueva
  * (§5.1); unirse abre el modal del código.
  */
@@ -138,26 +139,18 @@ export default function CajasPage() {
         cargando || error
           ? undefined
           : cajas.length > 0
-            ? "Elige la caja con la que vas a trabajar."
+            ? "Elige la caja con la que vas a trabajar. Tu rol es el de cada caja: puedes tener uno distinto en cada una."
             : "Crea una caja para tu organización o únete a una con el código que te dieron."
       }
       acciones={
-        <>
-          {perfil?.es_admin_sistema && (
-            <Button
-              label="Administración"
-              variant="ghost"
-              icon={ShieldCheck}
-              onClick={() => navigate("/admin")}
-            />
-          )}
+        perfil?.es_admin_sistema && (
           <Button
-            label="Mi perfil"
+            label="Administración"
             variant="ghost"
-            icon={UserRound}
-            onClick={() => navigate("/perfil")}
+            icon={ShieldCheck}
+            onClick={() => navigate("/admin")}
           />
-        </>
+        )
       }
     >
       {cargando ? (

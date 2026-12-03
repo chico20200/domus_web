@@ -34,14 +34,14 @@ export const AYUDA: Record<ConceptoAyuda, TextoAyuda> = {
     que: "Una caja en DOMUS representa una organización real: la caja de ahorro de un barrio, una asociación o un grupo de familias. Sus datos quedan separados de los de cualquier otra caja.",
     pasa: "La caja se crea con su periodo y tú quedas como su coordinador: configuras la caja, invitas a los demás miembros y decides el rol de cada uno.",
     necesitas:
-      "El nombre de la organización, para qué existe, su fecha de fundación y cada cuánto hace el corte de cuentas.",
+      "El nombre de la organización, una frase de al menos 20 caracteres sobre para quién es y qué hace, su fecha de fundación y cada cuánto hace el corte de cuentas.",
   },
   cicloCaja: {
     titulo: "Ciclo de la caja",
     que: "Es el periodo entre dos cortes de cuentas. Si el ciclo dura 12 meses y empieza en abril, va de abril a marzo del año siguiente.",
     pasa: "Al cerrarse un ciclo se reparten entre los socios los intereses que pagaron los créditos durante ese periodo, y empieza el siguiente.",
     necesitas:
-      "La fecha de fundación de la caja, que puede ser anterior a su registro en DOMUS, el mes en que empieza cada ciclo y cuántos meses dura.",
+      "La fecha de fundación de la caja, que puede ser anterior a su registro en DOMUS, cuántos meses dura cada ciclo y el mes en que empieza.",
   },
   codigoInvitacion: {
     titulo: "Código de invitación",
@@ -53,9 +53,9 @@ export const AYUDA: Record<ConceptoAyuda, TextoAyuda> = {
   crearSocio: {
     titulo: "Registrar un socio",
     que: "La ficha de socio es el registro contable de una persona dentro de la caja: a su nombre se abren las cuentas de ahorro y se otorgan los créditos.",
-    pasa: "La registra el coordinador o el tesorero, porque no todos los socios tienen teléfono o computadora. Si el socio crea después una cuenta en DOMUS con el mismo correo, la ficha se vincula sola y puede ver sus ahorros.",
+    pasa: "La registra el coordinador o el tesorero, porque no todos los socios tienen teléfono o computadora. Si el socio entra después a la caja con un código de invitación y su cuenta de DOMUS usa el mismo correo, la ficha se vincula sola y puede ver sus ahorros.",
     necesitas:
-      "Nombre, apellido, cédula y fecha de ingreso del socio. El correo es opcional y solo sirve para el vínculo.",
+      "Nombres y apellidos (solo letras, de 3 a 60 caracteres cada uno), cédula ecuatoriana de 10 dígitos y fecha de ingreso del socio. Teléfono, correo y dirección son opcionales; el correo solo sirve para el vínculo.",
   },
   abrirCuenta: {
     titulo: "Abrir una cuenta de ahorro",
@@ -92,9 +92,9 @@ export const AYUDA: Record<ConceptoAyuda, TextoAyuda> = {
   estadoCuenta: {
     titulo: "Estado de la cuenta",
     que: "Es la situación de tu cuenta de usuario en DOMUS, distinta de las cuentas de ahorro.",
-    pasa: "Pendiente: falta confirmar el correo. Activa: perteneces al menos a una caja. Inactiva: aún no perteneces a ninguna caja o saliste de todas. Bloqueada: la administración de DOMUS la deshabilitó y el motivo se muestra junto al estado.",
+    pasa: "Pendiente: falta confirmar el correo. Activa: el correo está confirmado y puedes usar DOMUS. Bloqueada: la administración de DOMUS la deshabilitó y el motivo se muestra junto al estado. Es el estado de tu cuenta, no el de tus cajas: tus cajas y tu rol en cada una están en Mis cajas.",
     necesitas:
-      "Para activarla, confirmar tu correo y crear una caja o unirte a una. Si está bloqueada, escribir a la administración de DOMUS.",
+      "Para activarla, confirmar tu correo con el enlace que te llegó al registrarte. Si está bloqueada, escribir a la administración de DOMUS.",
   },
   rolMembresia: {
     titulo: "Rol y membresía",

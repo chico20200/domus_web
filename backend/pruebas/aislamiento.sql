@@ -179,7 +179,7 @@ begin
   n := pg_temp.contar(format('select 1 from public.cajas where id = %L', i.caja_b));
   perform pg_temp.anotar('Tesorero de A no ve la caja B', n = 0, n::text);
   e := pg_temp.error_de(format(
-    'insert into public.socios (caja_id, cedula, nombre, apellido) values (%L, ''1710034065'', ''X'', ''Y'')', i.caja_b));
+    'insert into public.socios (caja_id, cedula, nombre, apellido) values (%L, ''1710034065'', ''Xavier'', ''Yánez'')', i.caja_b));
   perform pg_temp.anotar('Tesorero de A no registra fichas en B', e = '42501', e);
   e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, ''deposito'', 5)', i.caja_b, i.cuenta_b));
   perform pg_temp.anotar('Tesorero de A no deposita en una cuenta de B', e = 'DM404', e);
@@ -297,7 +297,7 @@ begin
   e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, ''deposito'', 5)', i.caja_a, i.cuenta_otra));
   perform pg_temp.anotar('Caja bloqueada: no admite depósitos', e = 'DM409', e);
   e := pg_temp.error_de(format(
-    'insert into public.socios (caja_id, cedula, nombre, apellido) values (%L, ''1104680135'', ''X'', ''Y'')', i.caja_a));
+    'insert into public.socios (caja_id, cedula, nombre, apellido) values (%L, ''1104680135'', ''Xavier'', ''Yánez'')', i.caja_a));
   perform pg_temp.anotar('Caja bloqueada: no admite fichas nuevas', e = '42501', e);
   perform pg_temp.como(i.coord_a);
   e := pg_temp.error_de(format('update public.cajas set estado = ''activa'' where id = %L', i.caja_a));

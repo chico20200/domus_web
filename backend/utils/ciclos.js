@@ -76,7 +76,7 @@ function nombreMes(n) {
  * La fecha de fundación puede ser anterior a hoy, pero no posterior.
  */
 function validarConfigCiclo({ fecha_fundacion, mes_inicio_ciclo, duracion_ciclo }) {
-  if (!fecha_fundacion) return { error: "La fecha de fundación es requerida" }
+  if (!fecha_fundacion) return { error: "Indica la fecha en que se fundó la caja" }
   const fecha = String(fecha_fundacion)
   const d = /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? leerFecha(fecha) : null
   if (!d || fechaLocal(d) !== fecha) {

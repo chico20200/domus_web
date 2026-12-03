@@ -1,9 +1,10 @@
 // src/pages/DashboardPage.tsx
 import { useCallback, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
-import { CreditCard, History, TrendingUp, Users, Wallet } from "lucide-react"
+import { CreditCard, History, TrendingUp, Users, Banknote } from "lucide-react"
 import { PageShell } from "../components/layout/PageShell"
 import { Button } from "../components/Button"
+import { EnlaceIr } from "../components/EnlaceIr"
 import { Panel } from "../components/Panel"
 import { StatCard } from "../components/StatCard"
 import { DataTable } from "../components/DataTable"
@@ -47,13 +48,12 @@ interface DashboardProps {
 }
 
 function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
-  const navigate = useNavigate()
   const cargar = useCallback(() => resumenService.getResumen(cajaId), [cajaId])
   const { datos, cargando, error, recargar } = useDatos(cargar)
 
   if (cargando) {
     return (
-      <PageShell titulo="Dashboard" ancho="completo">
+      <PageShell titulo="Inicio" ancho="completo">
         <LoadingState texto="Cargando el resumen…" />
       </PageShell>
     )
@@ -61,7 +61,7 @@ function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
 
   if (error || !datos) {
     return (
-      <PageShell titulo="Dashboard" ancho="completo">
+      <PageShell titulo="Inicio" ancho="completo">
         <div className="flex flex-col items-start gap-3 rounded-xl border border-base bg-surface p-6">
           <p className="text-sm text-secondary">No se pudo cargar el resumen: {error}</p>
           <Button label="Reintentar" variant="secondary" onClick={recargar} />
@@ -74,7 +74,7 @@ function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
   const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 
   return (
-    <PageShell titulo="Dashboard" ancho="completo">
+    <PageShell titulo="Inicio" ancho="completo">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold text-primary">{caja?.nombre ?? nombreCaja}</h2>
         <p className="text-sm text-secondary">
@@ -89,7 +89,7 @@ function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
           etiqueta="Ahorros"
           valor={moneda(resumen.saldoTotal)}
           detalle="Saldo de las cuentas activas"
-          icono={Wallet}
+          icono={Banknote}
           destacada
         />
         <StatCard
@@ -121,7 +121,7 @@ function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
         descripcion="Los últimos cinco depósitos y retiros de la caja"
         acciones={
           transaccionesRecientes.length > 0 ? (
-            <Button label="Ver ahorros" variant="ghost" onClick={() => navigate("/ahorros")} />
+            <EnlaceIr to="/ahorros">Ver ahorros</EnlaceIr>
           ) : undefined
         }
         sinRelleno
@@ -136,13 +136,7 @@ function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
               icono={History}
               titulo="Aún no hay movimientos"
               descripcion="Los depósitos y retiros que se registren en Ahorros aparecerán aquí."
-              accion={
-                <Button
-                  label="Ir a Ahorros"
-                  variant="secondary"
-                  onClick={() => navigate("/ahorros")}
-                />
-              }
+              accion={<EnlaceIr to="/ahorros">Ir a Ahorros</EnlaceIr>}
             />
           }
           columnas={[

@@ -14,8 +14,8 @@ El token es el `access_token` de sesión devuelto por Supabase en `/api/auth/log
 
 Respuestas de error de autenticación:
 
-- `401 { error: 'Token no proporcionado' }` — falta el header `Authorization`.
-- `403 { error: 'Token inválido o expirado' }` — el token no es válido.
+- `401 { error: 'Inicia sesión para continuar' }` — falta el header `Authorization`.
+- `403 { error: 'Tu sesión expiró. Vuelve a iniciar sesión' }` — el token no es válido.
 - `403 { error, codigo: 'cuenta_bloqueada', motivo, bloqueada_en }` — la administración de DOMUS bloqueó la cuenta (tabla `bloqueos_cuenta`, migración 003). Vale también para una sesión abierta antes del bloqueo.
 
 Las rutas de administración del sistema usan además `requiereAdminSistema` (`middlewares/adminSistema.middleware.js`), que solo deja pasar a las cuentas de la tabla `administradores_sistema` y responde `403 { error }` a las demás.
@@ -72,10 +72,11 @@ Errores que pueden devolver además de los de cada ruta:
 Con el token de la persona y la clave pública se puede hablar directo con Supabase, sin pasar por este backend. Por eso las reglas de los datos también están en la base y no se pueden saltar:
 
 - Saldos, movimientos y pagos solo cambian con `registrar_movimiento` y `registrar_pago_credito`. Nadie escribe a mano un saldo, un movimiento ni un pago, y nadie borra filas.
-- Fichas: cédula ecuatoriana válida, teléfono y correo con forma correcta. Se guardan solo los dígitos. Una ficha antigua se puede editar sin tocar su cédula.
+- Fichas: cédula ecuatoriana válida, teléfono y correo con forma correcta. Se guardan solo los dígitos. Desde la `028`, nombres y apellidos de 3 a 60 letras (como el perfil), teléfono de hasta 10 dígitos (celular `09…` o fijo de 9; sin `+593`) y dirección opcional que, si se escribe, tiene al menos 5 caracteres y 3 letras. Cada dato se revisa solo si se inserta o cambia: una ficha antigua se puede editar sin tocar lo que no cumple.
 - Créditos: monto mayor a 0, tasa anual de 0,01 % a 100 %, plazo de 1 a 120 meses. La base calcula el total, la cuota y el saldo, y la solicitud nace `pendiente`. Cambios de estado permitidos: `pendiente → activo` (al aprobar, con fechas) y `activo ↔ vencido`. `pagado` lo pone el último pago.
 - Cuentas: nacen activas y en 0. Solo se cierran con saldo 0.
 - Perfil: nombres y apellidos por separado, cada uno de 3 a 60 letras (`027`; el nombre completo lo arma la base y no se escribe), teléfono de 10 dígitos. La foto la pone `poner_foto_perfil` (`012`).
+- Cajas: desde la `029`, descripción de 20 a 300 caracteres, sin espacios de más. Se revisa al crear la caja o al cambiar la descripción: una caja antigua con descripción corta se edita sin tocarla.
 
 Una regla incumplida responde `400` con el mismo mensaje del formulario. El backend revisa antes lo que la base no ve, como los tres decimales (una columna `numeric(12,2)` los redondea sin avisar) o un plazo con decimales.
 
@@ -172,9 +173,30 @@ Reenvía el correo de confirmación de registro (el enlace vuelve a `${FRONTEND_
 
 - Auth: No
 - Body: `{ email }`
-- 200: `{ message }`
-- 400: `{ error }`
+- 200: `{ message }` siempre que no se pase el límite, exista o no una cuenta sin confirmar con ese correo (no revela qué correos tienen cuenta; Etapa 8, T10)
+- 400: `{ error }` sin correo
 - 429: `{ error }` si se pidieron demasiados correos seguidos
+
+### POST /api/auth/confirm
+
+Confirma el correo de una cuenta nueva con el `token_hash` del enlace del correo (Etapa 8, T12). La página `/confirmar` lo llama cuando la persona pulsa "Confirmar mi correo", no al abrirse, para que un escáner de correo no gaste el enlace. Ver `correos/README.md`.
+
+- Auth: No
+- Body: `{ token_hash }`
+- 200: `{ message }`
+- 400: `{ error, codigo: 'enlace_vencido' }` si falta, venció o ya se usó
+- 429: `{ error }` si hubo demasiados intentos seguidos
+
+### POST /api/auth/reset-password
+
+Pone una contraseña nueva con el `token_hash` del correo de recuperación (Etapa 8, T12). La contraseña se valida antes de usar el enlace: si no cumple, el enlace sigue sirviendo.
+
+- Auth: No
+- Body: `{ token_hash, password }`
+- 200: `{ message }`
+- 400: `{ error, campo: 'password' }` si la contraseña no cumple la política; `{ error, codigo: 'enlace_vencido' }` si el enlace falta, venció o ya se usó
+- 429: `{ error }` si hubo demasiados intentos seguidos
+- 500: `{ error }` si no se pudo guardar
 
 ### POST /api/auth/forgot-password
 
@@ -195,6 +217,16 @@ Actualiza la contraseña del usuario autenticado (requiere token, incluyendo el 
 - 400: `{ error, campo? }` si la contraseña no cumple la política (`campo: "password"`) o Supabase rechaza el cambio
 - 401: `{ error }` si la sesión no pudo establecerse
 
+### POST /api/auth/change-password
+
+Cambia la contraseña con la sesión abierta, desde el menú de la cuenta (Etapa 8, T5). Pide la actual: una sesión abierta en un equipo prestado no basta. La actual se comprueba iniciando sesión con ella; la nueva la pone la clave de servicio y la sesión de quien la cambia sigue abierta.
+
+- Auth: Sí (Bearer token)
+- Body: `{ actual, nueva }` (`nueva`: al menos 8 caracteres, con letras y números, y distinta de la actual)
+- 200: `{ message }`
+- 400: `{ error, campo }`: falta la actual o no es correcta (`campo: "actual"`); la nueva no cumple la política o es igual a la actual (`campo: "nueva"`)
+- 429: `{ error }` demasiados intentos seguidos
+
 ---
 
 ## 2. Perfiles — `/api/profiles`
@@ -205,8 +237,8 @@ Todas requieren Auth (Bearer token).
 
 Devuelve el perfil del usuario autenticado, el estado de su cuenta y si administra DOMUS.
 
-- 200: `{ profile, estado_cuenta: { estado, motivo, desde, cajas_activas }, es_admin_sistema }`
-- `estado`: `'activa'` (miembro de al menos una caja) o `'inactiva'` (de ninguna). Los otros dos estados, `'pendiente'` (correo sin confirmar) y `'bloqueada'` (con `motivo` y `desde`), no llegan aquí porque esas cuentas no pasan la autenticación; se ven en el login y en el panel de administración.
+- 200: `{ profile, estado_cuenta: { estado, motivo, desde }, es_admin_sistema }`
+- `estado`: `'activa'` (correo confirmado y sin bloqueo). Los otros dos estados, `'pendiente'` (correo sin confirmar) y `'bloqueada'` (con `motivo` y `desde`), no llegan aquí porque esas cuentas no pasan la autenticación; se ven en el login y en el panel de administración. Desde la Etapa 8 (T4) el estado es solo de la persona: ya no hay `'inactiva'` por no tener caja ni `cajas_activas`; las cajas están en `GET /api/cajas/mis-cajas`.
 
 - `profile`: `{ id, nombres, apellidos, nombre, telefono, foto_url }`. `nombre` es el nombre completo, que arma la base con nombres y apellidos (columna generada, migración `027`). `foto_url` es un enlace firmado a la foto de perfil, válido por una hora, o `null` si no hay foto (T17).
 - 404: `{ error: 'Perfil no encontrado' }`
@@ -260,7 +292,7 @@ Se guarda en el bucket privado `cajas`, en `{caja}/{uuid}.jpg`. `poner_foto_caja
 Crea una caja con su periodo (asistente `/cajas/nueva`). El creador queda registrado como `coordinador` y se guarda su aceptación de las políticas de uso en `aceptaciones_politicas` (migración `002`).
 
 - Body: `{ nombre, descripcion, fecha_fundacion, mes_inicio_ciclo, duracion_ciclo?, politicas_version }`
-  - `nombre`: obligatorio, hasta 80 caracteres (se quitan espacios de más). `descripcion`: obligatoria, hasta 300.
+  - `nombre`: obligatorio, hasta 80 caracteres (se quitan espacios de más). `descripcion`: obligatoria, de 20 a 300 caracteres (Etapa 8, T7; también la revisa la base, migración `029`).
   - `fecha_fundacion`: `AAAA-MM-DD`, no posterior a hoy. `mes_inicio_ciclo`: entero 1–12. `duracion_ciclo`: entero 1–24, 12 si no se envía. Misma validación que `PUT /configuracion-ciclo`.
   - `politicas_version`: la versión de las políticas que se aceptó; tiene que ser la vigente (`utils/politicas.js`).
 - 201: `{ message, caja: { id, nombre, descripcion, fecha_fundacion, mes_inicio_ciclo, duracion_ciclo, rol }, ciclo_actual }`
@@ -290,7 +322,7 @@ Edita nombre/descripción de la caja.
 - Rol mínimo: `coordinador`
 - Body (al menos uno): `{ nombre?, descripcion? }`
 - 200: `{ message, caja }`
-- 400: `{ error }` si no se envían campos
+- 400: `{ error }` si no se envían campos, o si la descripción nueva no tiene de 20 a 300 caracteres (lo dice la base, migración `029`)
 - 403: `{ error: 'Tu rol no permite esta acción' }`
 
 ### GET /api/cajas/:cajaId/configuracion-credito
@@ -373,7 +405,7 @@ Registra un nuevo socio.
 - Rol mínimo: `tesorero`
 - Body: `{ nombre, apellido, cedula, telefono?, email?, direccion?, fecha_ingreso? }`
 - 201: `{ message, socio }`
-- 400: `{ error }` si faltan campos requeridos o la cédula ya existe en la caja
+- 400: `{ error }` si faltan campos requeridos, la cédula ya existe en la caja o un dato no cumple las reglas de la ficha (ver "Reglas de los datos en la base")
 
 ### PUT /api/cajas/:cajaId/socios/:socioId
 
@@ -462,7 +494,7 @@ Abre una nueva cuenta de ahorro (saldo inicial 0, número de cuenta autogenerado
 - Rol mínimo: `tesorero`
 - Body: `{ socio_id }`
 - 201: `{ message, cuenta }`
-- 400: `{ error: 'El socio_id es requerido' }`
+- 400: `{ error: 'Elige el socio' }`
 - 404: `{ error: 'Socio no encontrado en esta caja' }`
 
 ### POST /api/cajas/:cajaId/cuentas/:cuentaId/deposito
@@ -588,7 +620,7 @@ Crea una solicitud de crédito (estado `pendiente`). Calcula `monto_total` con i
 - Rol mínimo: `tesorero`
 - Body: `{ socio_id, monto_solicitado, tasa_interes, plazo_meses }`
 - 201: `{ message, credito }`
-- 400: `{ error: 'Faltan campos requeridos' }`
+- 400: `{ error }` con el dato que falta o no cumple las reglas
 - 404: `{ error: 'Socio no encontrado en esta caja' }`
 
 ### PUT /api/cajas/:cajaId/creditos/:creditoId/aprobar
@@ -655,7 +687,7 @@ Registra el pago de una cuota y actualiza el saldo pendiente del crédito (pasa 
 - Rol mínimo: `tesorero`
 - Body: `{ credito_id, numero_cuota, monto_pagado, saldo_antes, saldo_despues, fecha_pago? }`
 - 200: `{ message, pago, credito }`
-- 400: `{ error: 'Faltan campos requeridos' }`
+- 400: `{ error }` con el dato que falta o no cumple las reglas
 - 404: `{ error: 'Crédito no encontrado' }`
 
 ---
@@ -759,7 +791,7 @@ Bloquea o restablece una caja (HU020) y lo anota en la bitácora, en la misma tr
 
 Cada cuenta de Supabase Auth con su estado, sus cajas y su rol en cada una.
 
-- 200: `{ cuentas: [{ id, correo, nombre, creada_en, ultimo_ingreso, es_admin_sistema, cajas: [{ caja_id, nombre, rol }], estado, motivo, desde }] }`. `estado`: `pendiente`, `activa`, `inactiva` o `bloqueada`; `motivo` y `desde` solo con `bloqueada`.
+- 200: `{ cuentas: [{ id, correo, nombre, creada_en, ultimo_ingreso, es_admin_sistema, cajas: [{ caja_id, nombre, rol }], estado, motivo, desde }] }`. `estado`: `pendiente`, `activa` o `bloqueada` (sin `inactiva` desde la Etapa 8, T4: las cajas de cada cuenta van en `cajas`); `motivo` y `desde` solo con `bloqueada`.
 
 ### POST /api/admin/cuentas/:id/bloqueo
 

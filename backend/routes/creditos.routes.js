@@ -228,7 +228,7 @@ router.put("/:creditoId/estado", requierePermiso("creditos.cambiar_estado"), asy
   // Aprobar va por /aprobar y "pagado" lo pone el último pago; aquí solo se marca o se
   // quita el vencimiento. La base rechaza cualquier otro cambio (migración 005).
   const estadosValidos = ["activo", "vencido"]
-  if (!estadosValidos.includes(estado)) return res.status(400).json({ error: "Estado inválido" })
+  if (!estadosValidos.includes(estado)) return res.status(400).json({ error: "El estado no es válido" })
 
   const { data, error } = await req.db
     .from("creditos")

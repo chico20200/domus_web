@@ -8,10 +8,10 @@ import {
   Link2,
   Pencil,
   Search,
-  UserCheck,
   UserPlus,
   Users,
-  UserX,
+  DoorOpen,
+  LogIn,
 } from "lucide-react"
 import { PageShell } from "../components/layout/PageShell"
 import { Button } from "../components/Button"
@@ -233,10 +233,12 @@ function Socios({
                           onClick={() => setCorrigiendo(s)}
                         />
                       ) : (
-                        // Quien salió puede volver (T8): su ficha prellenada salvo la dirección
+                        // Quien salió puede volver (T8): su ficha prellenada salvo la dirección.
+                        // Salida con puerta y regreso con la flecha que entra (Etapa 8, T9):
+                        // la X de antes se leía como eliminar
                         <BotonFila
                           etiqueta={`Reactivar a ${nombre}`}
-                          icono={UserCheck}
+                          icono={LogIn}
                           onClick={() => {
                             setReactivar(true)
                             setModal(s)
@@ -246,7 +248,7 @@ function Socios({
                     {s.activo && puedeDesactivar ? (
                       <BotonFila
                         etiqueta={`Registrar la salida de ${nombre}`}
-                        icono={UserX}
+                        icono={DoorOpen}
                         peligroso
                         onClick={() => setSaliendo(s)}
                       />

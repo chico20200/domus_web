@@ -266,7 +266,7 @@ router.post("/abono", requierePermiso("movimientos.registrar"), async (req, res)
   if (problemaMonto) return res.status(400).json({ error: problemaMonto })
   const montoNum = Number(monto)
   if (!motivo || !motivo.trim()) {
-    return res.status(400).json({ error: "El motivo del abono es requerido" })
+    return res.status(400).json({ error: "Escribe el motivo del abono" })
   }
 
   // 1. Lee el crédito

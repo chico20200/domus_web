@@ -4,18 +4,14 @@ const { responderError } = require("../utils/errores")
 const { leerFoto, subirFoto, quitarFoto, enlace } = require("../utils/fotos")
 const router = express.Router()
 const verifyToken = require("../middlewares/auth.middleware")
-const {
-  esAdminSistema,
-  contarCajasActivas,
-  calcularEstadoCuenta,
-} = require("../utils/cuentaSistema")
+const { esAdminSistema, calcularEstadoCuenta } = require("../utils/cuentaSistema")
 
 router.use(verifyToken)
 
 // GET /api/profiles/me
 // Devuelve el perfil del usuario autenticado, el estado de su cuenta (HU-A03) y si
 // administra DOMUS. Una cuenta bloqueada no llega aquí (verifyToken la detiene), así que
-// el estado que se ve en el perfil es activa o inactiva
+// el estado que se ve en el perfil es activa (o pendiente, si el correo no se confirmó)
 
 router.get("/me", async (req, res) => {
   const userId = req.user.id
@@ -26,9 +22,9 @@ router.get("/me", async (req, res) => {
     return res.status(404).json({ error: "Perfil no encontrado" })
   }
 
-  let cajasActivas, admin
+  let admin
   try {
-    ;[cajasActivas, admin] = await Promise.all([contarCajasActivas(userId), esAdminSistema(userId)])
+    admin = await esAdminSistema(userId)
   } catch (err) {
     return responderError(res, err)
   }
@@ -39,14 +35,10 @@ router.get("/me", async (req, res) => {
 
   return res.json({
     profile: perfil,
-    estado_cuenta: {
-      ...calcularEstadoCuenta({
-        confirmada: Boolean(req.user.email_confirmed_at),
-        bloqueo: null,
-        cajasActivas,
-      }),
-      cajas_activas: cajasActivas,
-    },
+    estado_cuenta: calcularEstadoCuenta({
+      confirmada: Boolean(req.user.email_confirmed_at),
+      bloqueo: null,
+    }),
     es_admin_sistema: admin,
   })
 })

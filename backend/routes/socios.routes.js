@@ -56,7 +56,7 @@ router.post("/", requierePermiso("socios.gestionar"), async (req, res) => {
   const { nombre, apellido, cedula, telefono, email, direccion, fecha_ingreso } = req.body
 
   if (!nombre || !apellido || !cedula) {
-    return res.status(400).json({ error: "Nombre, apellido y cédula son requeridos" })
+    return res.status(400).json({ error: "Escribe los nombres, los apellidos y la cédula" })
   }
 
   // Verifica que la cédula no esté duplicada en la misma caja. La base la guarda solo con
@@ -160,7 +160,7 @@ router.post("/:socioId/reactivar", requierePermiso("socios.eliminar"), async (re
   const { nombre, apellido, cedula, telefono, email, direccion } = req.body ?? {}
 
   if (!nombre?.trim() || !apellido?.trim() || !cedula?.trim()) {
-    return res.status(400).json({ error: "Nombre, apellido y cédula son requeridos" })
+    return res.status(400).json({ error: "Escribe los nombres, los apellidos y la cédula" })
   }
   if (!direccion?.trim()) {
     return res.status(400).json({ error: "Escribe su dirección actual", campo: "direccion" })

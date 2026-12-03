@@ -3,11 +3,13 @@ import { Moon, Sun } from "lucide-react"
 import { useTheme } from "../../context/ThemeContext"
 import { BotonIcono } from "./BotonIcono"
 import { InfoTip, type TextoAyuda } from "../InfoTip"
+import { MenuCuenta } from "./MenuCuenta"
 
 /**
  * Contenedor de las páginas con sesión iniciada pero sin caja elegida, que no tienen
  * barra lateral (hoy, "Mis cajas"). Es el equivalente de `PageShell` para ellas:
- * barra superior con el logo, el cambio de tema y `acciones`, y el contenido centrado
+ * barra superior con el logo, `acciones`, el cambio de tema y el menú de la cuenta (ver
+ * perfil, cambiar contraseña y cerrar sesión; Etapa 8, T5), y el contenido centrado
  * con el ancho `formulario` (640 px), o `completo` (1200 px) para tablas, como el panel de
  * administración. El título va como <h1> sobre el contenido.
  */
@@ -19,7 +21,7 @@ interface Props {
   ayuda?: TextoAyuda
   /** formulario: 640 px (por defecto). completo: 1200 px, para tablas */
   ancho?: "formulario" | "completo"
-  /** Botones a la derecha de la barra superior, como "Mi perfil" */
+  /** Botones a la derecha de la barra superior, como "Administración" */
   acciones?: ReactNode
   children: ReactNode
 }
@@ -47,6 +49,7 @@ export function PaginaSinMenu({
             etiqueta={isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
             onClick={toggleTheme}
           />
+          <MenuCuenta />
         </div>
       </header>
       <main

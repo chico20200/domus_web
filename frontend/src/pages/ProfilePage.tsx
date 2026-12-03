@@ -1,29 +1,25 @@
 // src/pages/ProfilePage.tsx
 import { useCallback, useEffect, useState } from "react"
-import { useNavigate } from "react-router-dom"
-import { LogOut, Pencil, Phone } from "lucide-react"
+import { Pencil } from "lucide-react"
 import { useAuth } from "../context/AuthContext"
 import { useNotif } from "../context/NotifContext"
 import { profileService } from "../api/profile.service"
-import { cajasService } from "../api/cajas.service"
 import type { EstadoCuenta, Profile } from "../api/profile.types"
 import { Avatar } from "../components/Avatar"
 import { inicialesCuenta } from "../lib/texto"
 import { EditorFoto } from "../components/EditorFoto"
 import { publicarMiPerfil } from "../lib/fotos"
-import type { MiCaja } from "../api/cajas.types"
 import { PageShell } from "../components/layout/PageShell"
 import { Panel } from "../components/Panel"
 import { Button } from "../components/Button"
 import { Form } from "../components/Form"
-import { TextField } from "../components/TextField"
 import { CamposNombres, type ValorNombres } from "../components/CamposNombres"
+import { CampoTelefono } from "../components/CamposDigitos"
 import { LoadingState } from "../components/LoadingState"
 import { Badge } from "../components/Badge"
 import { useDatos } from "../lib/useDatos"
 import { AYUDA } from "../lib/ayuda"
 import { ESTADO_USUARIO, motivoEstado } from "../lib/cuentaUsuario"
-import { ETIQUETA_ROL } from "../lib/roles"
 import {
   limpiarNombres,
   soloDigitos,
@@ -32,12 +28,14 @@ import {
 } from "../lib/validacion"
 
 /**
- * Perfil de la cuenta: nombres, apellidos y teléfono (HU016; dos campos desde la Etapa 8), el estado de la cuenta con su motivo
- * (HU-A03), las cajas con el rol en cada una (§8, rol y membresía) y cerrar sesión. El
+ * Mi perfil: solo los datos de la persona (Etapa 8, T4; revisión del 50 %). Foto,
+ * nombres, apellidos y teléfono (HU016; dos campos desde la Etapa 8) y el estado de la
+ * cuenta con su motivo (HU-A03). Las cajas y el rol en cada una están en Mis cajas; la
+ * contraseña y cerrar sesión, en el menú del avatar (T5). El
  * correo es el de inicio de sesión y no se edita aquí.
  */
 export default function ProfilePage() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
   const { toast } = useNotif()
   const cargar = useCallback(() => profileService.getMe(), [])
   const { datos, cargando, error, recargar } = useDatos(cargar)
@@ -97,7 +95,6 @@ export default function ProfilePage() {
             />
           }
           tieneFoto={Boolean(perfil.foto_url)}
-          ayuda="La ven las personas de tus cajas. JPG, PNG o WebP."
           onSubir={async (imagen) => {
             await profileService.subirFoto(imagen)
             await recargar()
@@ -149,13 +146,6 @@ export default function ProfilePage() {
       )}
 
       <EstadoDeLaCuenta estado={datos.estado_cuenta} />
-      <CajasYRoles />
-
-      <Panel titulo="Sesión" descripcion="Cierra la sesión en este dispositivo.">
-        <div>
-          <Button label="Cerrar sesión" variant="secondary" icon={LogOut} onClick={logout} />
-        </div>
-      </Panel>
     </PageShell>
   )
 }
@@ -225,19 +215,13 @@ function EditarDatos({
           onEditar={(campo) => setErrores((er) => ({ ...er, [campo]: undefined }))}
           autoFocus
         />
-        <TextField
-          label="Teléfono"
-          type="tel"
+        <CampoTelefono
           value={telefono}
-          onChange={(e) => {
-            setTelefono(e.target.value)
+          onChange={(valor) => {
+            setTelefono(valor)
             setErrores((er) => ({ ...er, telefono: undefined }))
           }}
-          inputMode="tel"
           autoComplete="tel"
-          maxLength={14}
-          placeholder="09XXXXXXXX"
-          icon={Phone}
           hint="Opcional. 10 dígitos."
           error={errores.telefono}
         />
@@ -253,51 +237,8 @@ function EstadoDeLaCuenta({ estado }: { estado: EstadoCuenta }) {
     <Panel titulo="Estado de la cuenta" ayuda={AYUDA.estadoCuenta}>
       <div className="flex flex-col items-start gap-2">
         <Badge label={etiqueta} tono={tono} />
-        <p className="text-sm text-secondary">
-          {motivoEstado(estado.estado, estado.motivo, estado.cajas_activas)}
-        </p>
+        <p className="text-sm text-secondary">{motivoEstado(estado.estado, estado.motivo)}</p>
       </div>
-    </Panel>
-  )
-}
-
-/** Las cajas de la cuenta con su rol en cada una (§8, rol y membresía) */
-function CajasYRoles() {
-  const navigate = useNavigate()
-  const cargar = useCallback(async () => (await cajasService.getMisCajas()).cajas, [])
-  const { datos: cajas, cargando, error, recargar } = useDatos<MiCaja[]>(cargar)
-
-  return (
-    <Panel
-      titulo="Tus cajas y roles"
-      descripcion="El rol es de cada caja: puedes tener uno distinto en cada una."
-      ayuda={AYUDA.rolMembresia}
-      acciones={
-        <Button label="Ir a Mis cajas" variant="secondary" onClick={() => navigate("/cajas")} />
-      }
-    >
-      {cargando ? (
-        <LoadingState texto="Cargando tus cajas…" />
-      ) : error || !cajas ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-sm text-secondary">No se pudieron cargar tus cajas: {error}</p>
-          <Button label="Reintentar" variant="secondary" onClick={recargar} />
-        </div>
-      ) : cajas.length === 0 ? (
-        <p className="text-sm text-secondary">Aún no perteneces a ninguna caja.</p>
-      ) : (
-        <ul className="flex flex-col divide-y divide-base">
-          {cajas.map((caja) => (
-            <li
-              key={caja.id}
-              className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
-            >
-              <span className="min-w-0 truncate text-sm text-primary">{caja.nombre}</span>
-              <Badge label={ETIQUETA_ROL[caja.rol]} />
-            </li>
-          ))}
-        </ul>
-      )}
     </Panel>
   )
 }

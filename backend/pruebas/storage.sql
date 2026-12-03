@@ -79,7 +79,7 @@ begin
   insert into public.socios (caja_id, cedula, nombre, apellido) values (a, '1104680135', 'Otro', 'Socio') returning id into s2;
   perform pg_temp.como(ajeno);
   b := (public.crear_caja('Caja B de storage', 'Prueba', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
-  insert into public.socios (caja_id, cedula, nombre, apellido) values (b, '1710034065', 'De', 'Otra') returning id into sb;
+  insert into public.socios (caja_id, cedula, nombre, apellido) values (b, '1710034065', 'Dora', 'Otra') returning id into sb;
 
   perform set_config('role', 'postgres', true);
   insert into public.miembros_caja (caja_id, user_id, rol, activo) values

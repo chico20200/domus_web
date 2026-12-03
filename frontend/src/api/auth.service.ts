@@ -32,9 +32,27 @@ export const authService = {
     return apiClient.post<MessageResponse>("/auth/resend-confirmation", { email })
   },
 
+  // POST /api/auth/confirm  (enlace del correo de registro, Etapa 8, T12)
+  async confirmarCorreo(tokenHash: string): Promise<MessageResponse> {
+    return apiClient.post<MessageResponse>("/auth/confirm", { token_hash: tokenHash })
+  },
+
+  // POST /api/auth/reset-password  (enlace del correo de recuperación, Etapa 8, T12)
+  async restablecerContrasena(tokenHash: string, password: string): Promise<MessageResponse> {
+    return apiClient.post<MessageResponse>("/auth/reset-password", {
+      token_hash: tokenHash,
+      password,
+    })
+  },
+
   // POST /api/auth/update-password  (requiere token)
   async updatePassword(password: string): Promise<MessageResponse> {
     return apiClient.post<MessageResponse>("/auth/update-password", { password })
+  },
+
+  // POST /api/auth/change-password  (con la sesión abierta; pide la actual)
+  async changePassword(actual: string, nueva: string): Promise<MessageResponse> {
+    return apiClient.post<MessageResponse>("/auth/change-password", { actual, nueva })
   },
 
   // Cierra sesión localmente
