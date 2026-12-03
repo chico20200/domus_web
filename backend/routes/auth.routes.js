@@ -8,6 +8,7 @@ const { validarContrasena } = require("../utils/contrasena")
 const { errorNombres, limpiarNombres } = require("../utils/nombres")
 const { leerBloqueo, responderBloqueada } = require("../utils/cuentaSistema")
 
+const CORREO_REGISTRADO = "Ya existe una cuenta con este correo"
 const LIMITE_INTENTOS = "Demasiados intentos seguidos. Espera un minuto y vuelve a intentarlo."
 const LIMITE_CORREOS =
   "Se enviaron demasiados correos seguidos. Espera un minuto y vuelve a intentarlo."
@@ -52,11 +53,24 @@ router.post("/register", async (req, res) => {
     if (error.code === "email_address_invalid") {
       return res.status(400).json({ error: "Revisa el correo", campo: "email" })
     }
+    if (error.code === "user_already_exists" || error.code === "email_exists") {
+      return res
+        .status(409)
+        .json({ error: CORREO_REGISTRADO, campo: "email", codigo: "correo_registrado" })
+    }
     return res.status(400).json({ error: error.message })
   }
 
-  // Si el correo ya tenía cuenta, Supabase responde igual pero sin enviar nada, para no
-  // revelar qué correos están registrados; aquí tampoco se distingue.
+  // Si el correo ya tiene una cuenta confirmada, Supabase responde como si la creara pero
+  // no envía nada, y el usuario que devuelve no tiene identidades. Antes no se distinguía
+  // y la pantalla decía que llegaría un correo que nunca llegaba. Desde el 3 dic, por
+  // decisión del usuario, se dice que el correo ya está registrado (revela que existe; para
+  // DOMUS se acepta). Una cuenta sin confirmar sí recibe otro enlace y sigue el camino normal.
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    return res
+      .status(409)
+      .json({ error: CORREO_REGISTRADO, campo: "email", codigo: "correo_registrado" })
+  }
   return res.status(201).json({
     message: "Usuario creado exitosamente",
     confirmacion_pendiente: !data.session,
