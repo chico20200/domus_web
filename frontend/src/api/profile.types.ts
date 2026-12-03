@@ -12,8 +12,11 @@ export interface Profile {
   foto_url: string | null
 }
 
-/** Estado de la cuenta de usuario (Figura 1.2). Ver `lib/cuentaUsuario.ts` */
-export type EstadoCuentaUsuario = "pendiente" | "activa" | "inactiva" | "bloqueada"
+/**
+ * Estado de la cuenta de usuario (Figura 1.2). Es solo de la persona: desde la Etapa 8
+ * (T4) no hay "inactiva" por no tener caja. Ver `lib/cuentaUsuario.ts`
+ */
+export type EstadoCuentaUsuario = "pendiente" | "activa" | "bloqueada"
 
 export interface EstadoCuenta {
   estado: EstadoCuentaUsuario
@@ -21,7 +24,6 @@ export interface EstadoCuenta {
   motivo: string | null
   /** Solo en una cuenta bloqueada: desde cuándo */
   desde: string | null
-  cajas_activas: number
 }
 
 export interface GetProfileResponse {

@@ -205,8 +205,8 @@ Todas requieren Auth (Bearer token).
 
 Devuelve el perfil del usuario autenticado, el estado de su cuenta y si administra DOMUS.
 
-- 200: `{ profile, estado_cuenta: { estado, motivo, desde, cajas_activas }, es_admin_sistema }`
-- `estado`: `'activa'` (miembro de al menos una caja) o `'inactiva'` (de ninguna). Los otros dos estados, `'pendiente'` (correo sin confirmar) y `'bloqueada'` (con `motivo` y `desde`), no llegan aquí porque esas cuentas no pasan la autenticación; se ven en el login y en el panel de administración.
+- 200: `{ profile, estado_cuenta: { estado, motivo, desde }, es_admin_sistema }`
+- `estado`: `'activa'` (correo confirmado y sin bloqueo). Los otros dos estados, `'pendiente'` (correo sin confirmar) y `'bloqueada'` (con `motivo` y `desde`), no llegan aquí porque esas cuentas no pasan la autenticación; se ven en el login y en el panel de administración. Desde la Etapa 8 (T4) el estado es solo de la persona: ya no hay `'inactiva'` por no tener caja ni `cajas_activas`; las cajas están en `GET /api/cajas/mis-cajas`.
 
 - `profile`: `{ id, nombres, apellidos, nombre, telefono, foto_url }`. `nombre` es el nombre completo, que arma la base con nombres y apellidos (columna generada, migración `027`). `foto_url` es un enlace firmado a la foto de perfil, válido por una hora, o `null` si no hay foto (T17).
 - 404: `{ error: 'Perfil no encontrado' }`
@@ -759,7 +759,7 @@ Bloquea o restablece una caja (HU020) y lo anota en la bitácora, en la misma tr
 
 Cada cuenta de Supabase Auth con su estado, sus cajas y su rol en cada una.
 
-- 200: `{ cuentas: [{ id, correo, nombre, creada_en, ultimo_ingreso, es_admin_sistema, cajas: [{ caja_id, nombre, rol }], estado, motivo, desde }] }`. `estado`: `pendiente`, `activa`, `inactiva` o `bloqueada`; `motivo` y `desde` solo con `bloqueada`.
+- 200: `{ cuentas: [{ id, correo, nombre, creada_en, ultimo_ingreso, es_admin_sistema, cajas: [{ caja_id, nombre, rol }], estado, motivo, desde }] }`. `estado`: `pendiente`, `activa` o `bloqueada` (sin `inactiva` desde la Etapa 8, T4: las cajas de cada cuenta van en `cajas`); `motivo` y `desde` solo con `bloqueada`.
 
 ### POST /api/admin/cuentas/:id/bloqueo
 

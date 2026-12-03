@@ -92,9 +92,9 @@ export const AYUDA: Record<ConceptoAyuda, TextoAyuda> = {
   estadoCuenta: {
     titulo: "Estado de la cuenta",
     que: "Es la situación de tu cuenta de usuario en DOMUS, distinta de las cuentas de ahorro.",
-    pasa: "Pendiente: falta confirmar el correo. Activa: perteneces al menos a una caja. Inactiva: aún no perteneces a ninguna caja o saliste de todas. Bloqueada: la administración de DOMUS la deshabilitó y el motivo se muestra junto al estado.",
+    pasa: "Pendiente: falta confirmar el correo. Activa: el correo está confirmado y puedes usar DOMUS. Bloqueada: la administración de DOMUS la deshabilitó y el motivo se muestra junto al estado. Es el estado de tu cuenta, no el de tus cajas: tus cajas y tu rol en cada una están en Mis cajas.",
     necesitas:
-      "Para activarla, confirmar tu correo y crear una caja o unirte a una. Si está bloqueada, escribir a la administración de DOMUS.",
+      "Para activarla, confirmar tu correo con el enlace que te llegó al registrarte. Si está bloqueada, escribir a la administración de DOMUS.",
   },
   rolMembresia: {
     titulo: "Rol y membresía",
