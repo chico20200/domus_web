@@ -13,6 +13,7 @@ const { leerFoto, subirFoto, quitarFoto, enlace, enlaces } = require("../utils/f
 
 // Largos máximos de los datos de una caja (los mismos que el formulario)
 const LARGO_NOMBRE = 80
+const MINIMO_DESCRIPCION = 20 // el mismo de la base (029)
 const LARGO_DESCRIPCION = 300
 
 router.use(verifyToken)
@@ -141,7 +142,8 @@ router.post("/", async (req, res) => {
   const { nombre, descripcion, politicas_version } = req.body
 
   const nombreLimpio = typeof nombre === "string" ? nombre.trim().replace(/\s+/g, " ") : ""
-  const descripcionLimpia = typeof descripcion === "string" ? descripcion.trim() : ""
+  const descripcionLimpia =
+    typeof descripcion === "string" ? descripcion.trim().replace(/\s+/g, " ") : ""
   if (!nombreLimpio) {
     return res.status(400).json({ error: "El nombre de la caja es requerido", campo: "nombre" })
   }
@@ -154,6 +156,12 @@ router.post("/", async (req, res) => {
     return res
       .status(400)
       .json({ error: "La descripción de la caja es requerida", campo: "descripcion" })
+  }
+  if (descripcionLimpia.length < MINIMO_DESCRIPCION) {
+    return res.status(400).json({
+      error: `Cuenta en al menos ${MINIMO_DESCRIPCION} caracteres para quién es la caja y qué hace`,
+      campo: "descripcion",
+    })
   }
   if (descripcionLimpia.length > LARGO_DESCRIPCION) {
     return res.status(400).json({

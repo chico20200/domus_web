@@ -7,7 +7,7 @@ import { SelectField } from "../../components/SelectField"
 import { ApiError } from "../../api/api.client"
 import { cajasService } from "../../api/cajas.service"
 import type { CreateCajaResponse } from "../../api/cajas.types"
-import { AYUDA_CICLO, DURACIONES, OPCIONES_MES } from "../../lib/ciclo"
+import { AYUDA_CICLO, DURACIONES, OPCIONES_MES, ejemploCiclo } from "../../lib/ciclo"
 import { hoyISO } from "../../lib/format"
 import { POLITICAS_VERSION } from "../../lib/politicas"
 import { PasoAsistente } from "./PasoAsistente"
@@ -26,9 +26,13 @@ export interface DatosCaja {
   duracion: string
 }
 
-/** Los mismos largos que valida el backend (POST /cajas) */
+/** Los mismos largos que valida el backend (POST /cajas) y la base (029) */
 const LARGO_NOMBRE = 80
+const MINIMO_DESCRIPCION = 20
 const LARGO_DESCRIPCION = 300
+
+/** La descripción como la guarda la base: sin espacios de más */
+const limpiarDescripcion = (texto: string) => texto.trim().replace(/\s+/g, " ")
 
 type Campo = "nombre" | "descripcion" | "fundacion"
 
@@ -52,8 +56,11 @@ export function PasoDatos({ datos, onCambiar, onCreada, onAtras }: Props) {
   function validar() {
     const e: Partial<Record<Campo, string>> = {}
     if (!datos.nombre.trim()) e.nombre = "Escribe el nombre de la caja"
-    if (!datos.descripcion.trim()) {
+    const descripcion = limpiarDescripcion(datos.descripcion)
+    if (!descripcion) {
       e.descripcion = "Cuenta en una frase para quién es la caja y qué hace"
+    } else if (descripcion.length < MINIMO_DESCRIPCION) {
+      e.descripcion = `Cuenta en al menos ${MINIMO_DESCRIPCION} caracteres para quién es la caja y qué hace`
     }
     if (!datos.fundacion) e.fundacion = "Indica la fecha en que se fundó la caja"
     else if (datos.fundacion > hoyISO()) {
@@ -71,7 +78,7 @@ export function PasoDatos({ datos, onCambiar, onCreada, onAtras }: Props) {
     try {
       const r = await cajasService.crear({
         nombre: datos.nombre.trim(),
-        descripcion: datos.descripcion.trim(),
+        descripcion: limpiarDescripcion(datos.descripcion),
         fecha_fundacion: datos.fundacion,
         mes_inicio_ciclo: Number(datos.mesInicio),
         duracion_ciclo: Number(datos.duracion),
@@ -119,7 +126,7 @@ export function PasoDatos({ datos, onCambiar, onCreada, onAtras }: Props) {
           value={datos.descripcion}
           onChange={(e) => cambiar("descripcion", e.target.value)}
           placeholder="Caja de ahorro de las familias del barrio La Floresta"
-          hint="Para quién es la caja y qué hace. La ven todos sus miembros al elegirla."
+          hint={`Para quién es la caja y qué hace, en al menos ${MINIMO_DESCRIPCION} caracteres. La ven todos sus miembros al elegirla.`}
           maxLength={LARGO_DESCRIPCION}
           rows={2}
           error={errores.descripcion}
@@ -136,14 +143,7 @@ export function PasoDatos({ datos, onCambiar, onCreada, onAtras }: Props) {
           error={errores.fundacion}
           required
         />
-        <SelectField
-          label="Mes en que inicia cada ciclo"
-          name="mesInicio"
-          value={datos.mesInicio}
-          onChange={(e) => cambiar("mesInicio", e.target.value)}
-          options={OPCIONES_MES}
-          hint={AYUDA_CICLO.mesInicio}
-        />
+        {/* Primero cuánto dura y después cuándo empieza: el ejemplo junta las dos */}
         <SelectField
           label="Duración del ciclo"
           name="duracion"
@@ -152,6 +152,14 @@ export function PasoDatos({ datos, onCambiar, onCreada, onAtras }: Props) {
           options={DURACIONES}
           hint={AYUDA_CICLO.duracion}
           ayuda={AYUDA.cicloCaja}
+        />
+        <SelectField
+          label="Mes en que inicia cada ciclo"
+          name="mesInicio"
+          value={datos.mesInicio}
+          onChange={(e) => cambiar("mesInicio", e.target.value)}
+          options={OPCIONES_MES}
+          hint={ejemploCiclo(Number(datos.mesInicio), Number(datos.duracion))}
         />
       </Form>
     </PasoAsistente>
