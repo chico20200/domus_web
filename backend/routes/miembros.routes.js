@@ -84,7 +84,7 @@ router.put("/:userId", requierePermiso("miembros.gestionar"), async (req, res) =
 
   const { nuevoRol } = req.body
   if (!ROLES_VALIDOS.includes(nuevoRol)) {
-    return res.status(400).json({ error: "Rol inválido" })
+    return res.status(400).json({ error: "El rol no es válido" })
   }
 
   // No puede cambiar su propio rol
@@ -136,7 +136,7 @@ router.post("/invitaciones", requierePermiso("miembros.gestionar"), async (req, 
 
   const { rolInvitado = "socio" } = req.body
   if (!ROLES_VALIDOS.includes(rolInvitado)) {
-    return res.status(400).json({ error: "Rol inválido" })
+    return res.status(400).json({ error: "El rol no es válido" })
   }
 
   // Desactiva códigos anteriores no usados de esta caja

@@ -17,7 +17,7 @@ router.post("/register", async (req, res) => {
   const { email, password, nombres, apellidos } = req.body
 
   if (!email || !password) {
-    return res.status(400).json({ error: "Email y contraseña son requeridos" })
+    return res.status(400).json({ error: "Escribe tu correo y tu contraseña" })
   }
   // Nombres y apellidos en dos campos desde el registro (Etapa 8, T1)
   for (const [campo, valor] of [
@@ -69,7 +69,7 @@ router.post("/login", async (req, res) => {
   const { email, password } = req.body
 
   if (!email || !password) {
-    return res.status(400).json({ error: "Email y contraseña son requeridos" })
+    return res.status(400).json({ error: "Escribe tu correo y tu contraseña" })
   }
 
   const { data, error } = await supabaseAuth.auth.signInWithPassword({
@@ -116,7 +116,7 @@ router.post("/resend-confirmation", async (req, res) => {
   const { email } = req.body
 
   if (!email) {
-    return res.status(400).json({ error: "Email es requerido" })
+    return res.status(400).json({ error: "Escribe tu correo" })
   }
 
   const { error } = await supabaseAuth.auth.resend({
@@ -142,7 +142,7 @@ router.post("/forgot-password", async (req, res) => {
   const { email } = req.body
 
   if (!email) {
-    return res.status(400).json({ error: "Email es requerido" })
+    return res.status(400).json({ error: "Escribe tu correo" })
   }
 
   const { error } = await supabaseAuth.auth.resetPasswordForEmail(email, {

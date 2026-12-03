@@ -145,7 +145,7 @@ router.post("/", async (req, res) => {
   const descripcionLimpia =
     typeof descripcion === "string" ? descripcion.trim().replace(/\s+/g, " ") : ""
   if (!nombreLimpio) {
-    return res.status(400).json({ error: "El nombre de la caja es requerido", campo: "nombre" })
+    return res.status(400).json({ error: "Escribe el nombre de la caja", campo: "nombre" })
   }
   if (nombreLimpio.length > LARGO_NOMBRE) {
     return res
@@ -155,7 +155,7 @@ router.post("/", async (req, res) => {
   if (!descripcionLimpia) {
     return res
       .status(400)
-      .json({ error: "La descripción de la caja es requerida", campo: "descripcion" })
+      .json({ error: "Cuenta en una frase para quién es la caja y qué hace", campo: "descripcion" })
   }
   if (descripcionLimpia.length < MINIMO_DESCRIPCION) {
     return res.status(400).json({
@@ -374,7 +374,7 @@ router.put("/:cajaId", requierePermiso("caja.configurar"), async (req, res) => {
 router.post("/unirse", async (req, res) => {
   const { codigo } = req.body
   if (!codigo || typeof codigo !== "string") {
-    return res.status(400).json({ error: "El código es requerido" })
+    return res.status(400).json({ error: "Escribe el código de invitación" })
   }
 
   // unirse_con_codigo (migración 004) busca el código vigente, agrega o reactiva la

@@ -134,7 +134,7 @@ router.post("/", requierePermiso("movimientos.registrar"), async (req, res) => {
   const { cajaId } = req.params
 
   const { socio_id } = req.body
-  if (!socio_id) return res.status(400).json({ error: "El socio_id es requerido" })
+  if (!socio_id) return res.status(400).json({ error: "Elige el socio" })
 
   // Verifica que el socio pertenece a la caja
   const { data: socio } = await req.db
@@ -272,7 +272,7 @@ router.put("/:cuentaId/estado", requierePermiso("cuentas.cambiar_estado"), async
   const { estado } = req.body
   const estadosValidos = ["activa", "cerrada", "suspendida"]
   if (!estadosValidos.includes(estado)) {
-    return res.status(400).json({ error: "Estado inválido" })
+    return res.status(400).json({ error: "El estado no es válido" })
   }
 
   const { data, error } = await req.db

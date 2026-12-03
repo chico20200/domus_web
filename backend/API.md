@@ -14,8 +14,8 @@ El token es el `access_token` de sesión devuelto por Supabase en `/api/auth/log
 
 Respuestas de error de autenticación:
 
-- `401 { error: 'Token no proporcionado' }` — falta el header `Authorization`.
-- `403 { error: 'Token inválido o expirado' }` — el token no es válido.
+- `401 { error: 'Inicia sesión para continuar' }` — falta el header `Authorization`.
+- `403 { error: 'Tu sesión expiró. Vuelve a iniciar sesión' }` — el token no es válido.
 - `403 { error, codigo: 'cuenta_bloqueada', motivo, bloqueada_en }` — la administración de DOMUS bloqueó la cuenta (tabla `bloqueos_cuenta`, migración 003). Vale también para una sesión abierta antes del bloqueo.
 
 Las rutas de administración del sistema usan además `requiereAdminSistema` (`middlewares/adminSistema.middleware.js`), que solo deja pasar a las cuentas de la tabla `administradores_sistema` y responde `403 { error }` a las demás.
@@ -472,7 +472,7 @@ Abre una nueva cuenta de ahorro (saldo inicial 0, número de cuenta autogenerado
 - Rol mínimo: `tesorero`
 - Body: `{ socio_id }`
 - 201: `{ message, cuenta }`
-- 400: `{ error: 'El socio_id es requerido' }`
+- 400: `{ error: 'Elige el socio' }`
 - 404: `{ error: 'Socio no encontrado en esta caja' }`
 
 ### POST /api/cajas/:cajaId/cuentas/:cuentaId/deposito
@@ -598,7 +598,7 @@ Crea una solicitud de crédito (estado `pendiente`). Calcula `monto_total` con i
 - Rol mínimo: `tesorero`
 - Body: `{ socio_id, monto_solicitado, tasa_interes, plazo_meses }`
 - 201: `{ message, credito }`
-- 400: `{ error: 'Faltan campos requeridos' }`
+- 400: `{ error }` con el dato que falta o no cumple las reglas
 - 404: `{ error: 'Socio no encontrado en esta caja' }`
 
 ### PUT /api/cajas/:cajaId/creditos/:creditoId/aprobar
@@ -665,7 +665,7 @@ Registra el pago de una cuota y actualiza el saldo pendiente del crédito (pasa 
 - Rol mínimo: `tesorero`
 - Body: `{ credito_id, numero_cuota, monto_pagado, saldo_antes, saldo_despues, fecha_pago? }`
 - 200: `{ message, pago, credito }`
-- 400: `{ error: 'Faltan campos requeridos' }`
+- 400: `{ error }` con el dato que falta o no cumple las reglas
 - 404: `{ error: 'Crédito no encontrado' }`
 
 ---

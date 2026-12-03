@@ -68,7 +68,7 @@ router.put("/:fondoId", requierePermiso("fondos.gestionar"), async (req, res) =>
 // ─────────────────────────────────────────────
 router.put("/:fondoId/estado", requierePermiso("fondos.gestionar"), async (req, res) => {
   const { activo } = req.body ?? {}
-  if (typeof activo !== "boolean") return res.status(400).json({ error: "Estado inválido" })
+  if (typeof activo !== "boolean") return res.status(400).json({ error: "El estado no es válido" })
   const { data, error } = await req.db.rpc("cambiar_estado_fondo", {
     p_caja: req.params.cajaId,
     p_fondo: req.params.fondoId,
