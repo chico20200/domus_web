@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom"
 import { CreditCard, History, TrendingUp, Users, Wallet } from "lucide-react"
 import { PageShell } from "../components/layout/PageShell"
 import { Button } from "../components/Button"
+import { EnlaceIr } from "../components/EnlaceIr"
 import { Panel } from "../components/Panel"
 import { StatCard } from "../components/StatCard"
 import { DataTable } from "../components/DataTable"
@@ -47,7 +48,6 @@ interface DashboardProps {
 }
 
 function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
-  const navigate = useNavigate()
   const cargar = useCallback(() => resumenService.getResumen(cajaId), [cajaId])
   const { datos, cargando, error, recargar } = useDatos(cargar)
 
@@ -121,7 +121,7 @@ function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
         descripcion="Los últimos cinco depósitos y retiros de la caja"
         acciones={
           transaccionesRecientes.length > 0 ? (
-            <Button label="Ver ahorros" variant="ghost" onClick={() => navigate("/ahorros")} />
+            <EnlaceIr to="/ahorros">Ver ahorros</EnlaceIr>
           ) : undefined
         }
         sinRelleno
@@ -136,13 +136,7 @@ function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
               icono={History}
               titulo="Aún no hay movimientos"
               descripcion="Los depósitos y retiros que se registren en Ahorros aparecerán aquí."
-              accion={
-                <Button
-                  label="Ir a Ahorros"
-                  variant="secondary"
-                  onClick={() => navigate("/ahorros")}
-                />
-              }
+              accion={<EnlaceIr to="/ahorros">Ir a Ahorros</EnlaceIr>}
             />
           }
           columnas={[
