@@ -2,11 +2,13 @@
 const express = require("express")
 const router = express.Router()
 const supabaseAuth = require("../config/supabaseAuth")
+const supabaseAdmin = require("../config/supabaseAdmin")
 const verifyToken = require("../middlewares/auth.middleware")
 const { validarContrasena } = require("../utils/contrasena")
 const { errorNombres, limpiarNombres } = require("../utils/nombres")
 const { leerBloqueo, responderBloqueada } = require("../utils/cuentaSistema")
 
+const LIMITE_INTENTOS = "Demasiados intentos seguidos. Espera un minuto y vuelve a intentarlo."
 const LIMITE_CORREOS =
   "Se enviaron demasiados correos seguidos. Espera un minuto y vuelve a intentarlo."
 
@@ -184,6 +186,42 @@ router.post("/update-password", verifyToken, async (req, res) => {
   }
 
   return res.json({ message: "Contraseña actualizada correctamente" })
+})
+
+// POST /api/auth/change-password  { actual, nueva }  ← con la sesión abierta (Etapa 8, T5)
+// Cambiar la contraseña desde el menú de la cuenta. Pide la actual: una sesión abierta en
+// un equipo prestado no basta para cambiarla. La actual se comprueba iniciando sesión con
+// ella; la nueva cumple la misma política que el registro (HU-A01) y la pone la clave de
+// servicio, sin tocar la sesión de quien la cambia.
+router.post("/change-password", verifyToken, async (req, res) => {
+  const { actual, nueva } = req.body ?? {}
+
+  if (!actual) {
+    return res.status(400).json({ error: "Escribe tu contraseña actual", campo: "actual" })
+  }
+  const errorContrasena = validarContrasena(nueva)
+  if (errorContrasena) return res.status(400).json({ error: errorContrasena, campo: "nueva" })
+  if (nueva === actual) {
+    return res
+      .status(400)
+      .json({ error: "La nueva contraseña tiene que ser distinta de la actual", campo: "nueva" })
+  }
+
+  const { error: errorActual } = await supabaseAuth.auth.signInWithPassword({
+    email: req.user.email,
+    password: actual,
+  })
+  if (errorActual) {
+    if (errorActual.status === 429) return res.status(429).json({ error: LIMITE_INTENTOS })
+    return res.status(400).json({ error: "La contraseña actual no es correcta", campo: "actual" })
+  }
+
+  const { error } = await supabaseAdmin.auth.admin.updateUserById(req.user.id, {
+    password: nueva,
+  })
+  if (error) return res.status(500).json({ error: "No se pudo cambiar la contraseña" })
+
+  return res.json({ message: "Contraseña cambiada" })
 })
 
 module.exports = router

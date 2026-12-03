@@ -11,7 +11,6 @@ import {
   Shield,
   ShieldCheck,
   Trash2,
-  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react"
@@ -144,22 +143,14 @@ export default function CajasPage() {
             : "Crea una caja para tu organización o únete a una con el código que te dieron."
       }
       acciones={
-        <>
-          {perfil?.es_admin_sistema && (
-            <Button
-              label="Administración"
-              variant="ghost"
-              icon={ShieldCheck}
-              onClick={() => navigate("/admin")}
-            />
-          )}
+        perfil?.es_admin_sistema && (
           <Button
-            label="Mi perfil"
+            label="Administración"
             variant="ghost"
-            icon={UserRound}
-            onClick={() => navigate("/perfil")}
+            icon={ShieldCheck}
+            onClick={() => navigate("/admin")}
           />
-        </>
+        )
       }
     >
       {cargando ? (

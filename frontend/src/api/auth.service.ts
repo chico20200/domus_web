@@ -37,6 +37,11 @@ export const authService = {
     return apiClient.post<MessageResponse>("/auth/update-password", { password })
   },
 
+  // POST /api/auth/change-password  (con la sesión abierta; pide la actual)
+  async changePassword(actual: string, nueva: string): Promise<MessageResponse> {
+    return apiClient.post<MessageResponse>("/auth/change-password", { actual, nueva })
+  },
+
   // Cierra sesión localmente
   logout(): void {
     localStorage.removeItem("token")

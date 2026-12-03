@@ -1,6 +1,6 @@
 // src/pages/ProfilePage.tsx
 import { useCallback, useEffect, useState } from "react"
-import { LogOut, Pencil } from "lucide-react"
+import { Pencil } from "lucide-react"
 import { useAuth } from "../context/AuthContext"
 import { useNotif } from "../context/NotifContext"
 import { profileService } from "../api/profile.service"
@@ -30,11 +30,12 @@ import {
 /**
  * Mi perfil: solo los datos de la persona (Etapa 8, T4; revisión del 50 %). Foto,
  * nombres, apellidos y teléfono (HU016; dos campos desde la Etapa 8) y el estado de la
- * cuenta con su motivo (HU-A03). Las cajas y el rol en cada una están en Mis cajas. El
+ * cuenta con su motivo (HU-A03). Las cajas y el rol en cada una están en Mis cajas; la
+ * contraseña y cerrar sesión, en el menú del avatar (T5). El
  * correo es el de inicio de sesión y no se edita aquí.
  */
 export default function ProfilePage() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
   const { toast } = useNotif()
   const cargar = useCallback(() => profileService.getMe(), [])
   const { datos, cargando, error, recargar } = useDatos(cargar)
@@ -146,12 +147,6 @@ export default function ProfilePage() {
       )}
 
       <EstadoDeLaCuenta estado={datos.estado_cuenta} />
-
-      <Panel titulo="Sesión" descripcion="Cierra la sesión en este dispositivo.">
-        <div>
-          <Button label="Cerrar sesión" variant="secondary" icon={LogOut} onClick={logout} />
-        </div>
-      </Panel>
     </PageShell>
   )
 }

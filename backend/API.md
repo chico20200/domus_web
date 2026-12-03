@@ -195,6 +195,16 @@ Actualiza la contraseña del usuario autenticado (requiere token, incluyendo el 
 - 400: `{ error, campo? }` si la contraseña no cumple la política (`campo: "password"`) o Supabase rechaza el cambio
 - 401: `{ error }` si la sesión no pudo establecerse
 
+### POST /api/auth/change-password
+
+Cambia la contraseña con la sesión abierta, desde el menú de la cuenta (Etapa 8, T5). Pide la actual: una sesión abierta en un equipo prestado no basta. La actual se comprueba iniciando sesión con ella; la nueva la pone la clave de servicio y la sesión de quien la cambia sigue abierta.
+
+- Auth: Sí (Bearer token)
+- Body: `{ actual, nueva }` (`nueva`: al menos 8 caracteres, con letras y números, y distinta de la actual)
+- 200: `{ message }`
+- 400: `{ error, campo }`: falta la actual o no es correcta (`campo: "actual"`); la nueva no cumple la política o es igual a la actual (`campo: "nueva"`)
+- 429: `{ error }` demasiados intentos seguidos
+
 ---
 
 ## 2. Perfiles — `/api/profiles`
