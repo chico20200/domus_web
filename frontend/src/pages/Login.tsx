@@ -57,8 +57,8 @@ export default function LoginPage() {
   const [cargando, setCargando] = useState(false)
   // Correo de una cuenta que existe pero no está activada
   const [sinConfirmar, setSinConfirmar] = useState<string | null>(null)
-  // Correo con el que falló la contraseña: quizá es una cuenta nueva sin confirmar (T10)
-  const [quizaNueva, setQuizaNueva] = useState<string | null>(null)
+  // Correo sin cuenta: se sugiere crearla con ese correo ya escrito
+  const [sinCuenta, setSinCuenta] = useState<string | null>(null)
   // Resultado del enlace de activación, si se llegó desde el correo
   const [aviso] = useState(avisoDelEnlace)
 
@@ -74,21 +74,24 @@ export default function LoginPage() {
     setErrores(e)
     setError("")
     setSinConfirmar(null)
-    setQuizaNueva(null)
+    setSinCuenta(null)
     if (e.email || e.password) return
     setCargando(true)
     try {
       await login(email.trim(), password)
       navigate("/cajas", { replace: true })
     } catch (err) {
-      // El backend responde 401 igual para correo inexistente y contraseña mala (no revela
-      // qué cuentas existen); el mensaje va para el formulario entero
-      // Supabase solo dice "sin confirmar" con la contraseña correcta; si falló, quien acaba
-      // de crear la cuenta no sabría que le falta confirmar (revisión del 50 %, T10). Se le
-      // ofrece reenviar el enlace sin decir si el correo tiene cuenta.
-      if (err instanceof ApiError && err.status === 401) {
+      // Desde el 3 dic el backend dice si el correo no tiene cuenta o si la contraseña es
+      // la que falla, y el error va en su campo. Antes respondía igual a los dos y aquí se
+      // mostraba siempre "¿Acabas de crear la cuenta?" con reenviar el enlace (T10), aunque
+      // nadie hubiera creado una cuenta: se quitó a pedido del usuario.
+      if (err instanceof ApiError && err.datos.codigo === "correo_sin_cuenta") {
+        setErrores({ email: err.message })
+        setSinCuenta(email.trim())
+      } else if (err instanceof ApiError && err.datos.codigo === "contrasena_incorrecta") {
+        setErrores({ password: err.message })
+      } else if (err instanceof ApiError && err.status === 401) {
         setError("El correo o la contraseña no son correctos")
-        setQuizaNueva(email.trim())
       } else if (err instanceof ApiError && err.datos.codigo === "cuenta_bloqueada") {
         // La contraseña es correcta pero la administración bloqueó la cuenta
         const motivo = typeof err.datos.motivo === "string" ? err.datos.motivo : ""
@@ -172,13 +175,14 @@ export default function LoginPage() {
         />
       </Form>
       {sinConfirmar && <ReenviarConfirmacion email={sinConfirmar} />}
-      {quizaNueva && (
-        <div className="flex flex-col gap-3 rounded-lg bg-surface-2 p-4">
-          <p className="text-sm text-primary">
-            <span className="font-medium">¿Acabas de crear la cuenta?</span> Antes de entrar, abre
-            el enlace que te enviamos al correo para confirmarla. Si no te llegó, pide otro.
+      {sinCuenta && (
+        <div className="rounded-lg bg-surface-2 p-4 text-sm text-primary">
+          <p>
+            ¿Es tu primera vez en DOMUS?{" "}
+            <EnlaceAcceso a="/register" estado={{ email: sinCuenta }}>
+              Crea una cuenta con este correo
+            </EnlaceAcceso>
           </p>
-          <ReenviarConfirmacion email={quizaNueva} />
         </div>
       )}
     </PaginaAcceso>

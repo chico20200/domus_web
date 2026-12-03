@@ -50,11 +50,23 @@ export function PaginaAcceso({ titulo, descripcion, icono, pie, children }: Prop
   )
 }
 
-/** Enlace de texto de las páginas de acceso, con el color de acción y foco visible */
-export function EnlaceAcceso({ a, children }: { a: string; children: ReactNode }) {
+/**
+ * Enlace de texto de las páginas de acceso, con el color de acción y foco visible.
+ * `estado` viaja con la navegación sin quedar en la dirección (p. ej., el correo ya escrito).
+ */
+export function EnlaceAcceso({
+  a,
+  estado,
+  children,
+}: {
+  a: string
+  estado?: unknown
+  children: ReactNode
+}) {
   return (
     <Link
       to={a}
+      state={estado}
       className="rounded-sm font-medium text-accion-texto hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       {children}

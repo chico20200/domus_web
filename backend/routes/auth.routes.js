@@ -8,6 +8,8 @@ const { validarContrasena } = require("../utils/contrasena")
 const { errorNombres, limpiarNombres } = require("../utils/nombres")
 const { leerBloqueo, responderBloqueada } = require("../utils/cuentaSistema")
 
+const CORREO_NO_ENVIADO =
+  "No pudimos enviarte el correo de confirmación y la cuenta no se creó. Intenta de nuevo en unos minutos"
 const CORREO_REGISTRADO = "Ya existe una cuenta con este correo"
 const LIMITE_INTENTOS = "Demasiados intentos seguidos. Espera un minuto y vuelve a intentarlo."
 const LIMITE_CORREOS =
@@ -52,6 +54,10 @@ router.post("/register", async (req, res) => {
     }
     if (error.code === "email_address_invalid") {
       return res.status(400).json({ error: "Revisa el correo", campo: "email" })
+    }
+    // El servidor de correo (SMTP) rechazó el envío: Supabase deshace la cuenta
+    if (/sending .*email/i.test(error.message ?? "")) {
+      return res.status(503).json({ error: CORREO_NO_ENVIADO })
     }
     if (error.code === "user_already_exists" || error.code === "email_exists") {
       return res
@@ -101,7 +107,31 @@ router.post("/login", async (req, res) => {
         codigo: "correo_sin_confirmar",
       })
     }
-    return res.status(401).json({ error: "Credenciales incorrectas" })
+    // Supabase responde igual a un correo sin cuenta y a una contraseña mala. Desde el
+    // 3 dic, por decisión del usuario, se distingue para sugerir crear la cuenta (como el
+    // registro con un correo repetido). Si la consulta falla, queda el mensaje general.
+    const { data: existe, error: errorExiste } = await supabaseAdmin.rpc("existe_cuenta", {
+      p_correo: email,
+    })
+    if (!errorExiste && existe === false) {
+      return res
+        .status(401)
+        .json({
+          error: "No hay ninguna cuenta con este correo",
+          campo: "email",
+          codigo: "correo_sin_cuenta",
+        })
+    }
+    if (!errorExiste && existe === true) {
+      return res
+        .status(401)
+        .json({
+          error: "La contraseña no es correcta",
+          campo: "password",
+          codigo: "contrasena_incorrecta",
+        })
+    }
+    return res.status(401).json({ error: "El correo o la contraseña no son correctos" })
   }
 
   // La contraseña es correcta: solo entonces se dice que la cuenta está bloqueada, igual
