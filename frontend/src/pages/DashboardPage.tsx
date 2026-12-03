@@ -53,7 +53,7 @@ function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
 
   if (cargando) {
     return (
-      <PageShell titulo="Dashboard" ancho="completo">
+      <PageShell titulo="Inicio" ancho="completo">
         <LoadingState texto="Cargando el resumen…" />
       </PageShell>
     )
@@ -61,7 +61,7 @@ function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
 
   if (error || !datos) {
     return (
-      <PageShell titulo="Dashboard" ancho="completo">
+      <PageShell titulo="Inicio" ancho="completo">
         <div className="flex flex-col items-start gap-3 rounded-xl border border-base bg-surface p-6">
           <p className="text-sm text-secondary">No se pudo cargar el resumen: {error}</p>
           <Button label="Reintentar" variant="secondary" onClick={recargar} />
@@ -74,7 +74,7 @@ function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
   const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 
   return (
-    <PageShell titulo="Dashboard" ancho="completo">
+    <PageShell titulo="Inicio" ancho="completo">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold text-primary">{caja?.nombre ?? nombreCaja}</h2>
         <p className="text-sm text-secondary">
