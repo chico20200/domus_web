@@ -118,23 +118,42 @@ begin
   perform pg_temp.anotar('Ficha con correo sin @: rechazada', e = 'DM400', e);
   e := pg_temp.error_de(format(ins_ficha, i.caja, '0912345675', '   ', '', ''));
   perform pg_temp.anotar('Ficha sin nombre: rechazada', e = 'DM400', e);
-  e := pg_temp.error_de(format(ins_ficha, i.caja, '091 234-5675', 'Cinco', '+593 99 123 4567', ''));
+  e := pg_temp.error_de(format(ins_ficha, i.caja, '091 234-5675', 'Cinco', '099 123-4567', ''));
   t := (select cedula || ' ' || telefono from public.socios where caja_id = i.caja and nombre = 'Cinco');
   perform pg_temp.anotar('Ficha con espacios y guiones: se guarda solo con dígitos',
-    e = 'sin error' and t = '0912345675 +593991234567', e || ' → ' || coalesce(t, 'nada'));
+    e = 'sin error' and t = '0912345675 0991234567', e || ' → ' || coalesce(t, 'nada'));
   e := pg_temp.error_de(format(ins_ficha, i.caja, '1104680135', 'Seis', '022345678', 'Seis@Correo.ec'));
   perform pg_temp.anotar('Ficha con fijo de Quito y correo: aceptada', e = 'sin error', e);
   e := pg_temp.error_de(format(ins_ficha, i.caja, '1104680135', 'Siete', '', ''));
   perform pg_temp.anotar('Cédula repetida en la caja: rechazada', e = '23505', e);
 
-  -- Una ficha antigua con cédula que no cumple se sigue editando si no se toca la cédula
+  -- Desde 028 (Etapa 8, T3): nombre, apellido, teléfono y dirección con la regla de la cuenta
+  e := pg_temp.error_de(format(ins_ficha, i.caja, '0926687856', 'Al', '', ''));
+  perform pg_temp.anotar('Ficha con nombre de 2 letras: rechazada', e = 'DM400', e);
+  e := pg_temp.error_de(format(ins_ficha, i.caja, '0926687856', 'Ana2', '', ''));
+  perform pg_temp.anotar('Ficha con números en el nombre: rechazada', e = 'DM400', e);
+  e := pg_temp.error_de(format(ins_ficha, i.caja, '0926687856', 'Ocho', '+593991234567', ''));
+  perform pg_temp.anotar('Ficha con teléfono de más de 10 dígitos (+593): rechazada', e = 'DM400', e);
+  e := pg_temp.error_de(format('insert into public.socios (caja_id, cedula, nombre, apellido, direccion) values (%L, ''0926687856'', ''Nueve'', ''Prueba'', ''.'')', i.caja));
+  perform pg_temp.anotar('Ficha con dirección ".": rechazada', e = 'DM400', e);
+  e := pg_temp.error_de(format('insert into public.socios (caja_id, cedula, nombre, apellido, direccion) values (%L, ''0926687856'', ''Nueve'', ''Prueba'', ''s/n 12'')', i.caja));
+  perform pg_temp.anotar('Ficha con dirección sin letras suficientes ("s/n 12"): rechazada', e = 'DM400', e);
+  e := pg_temp.error_de(format('insert into public.socios (caja_id, cedula, nombre, apellido, direccion) values (%L, ''0926687856'', ''  María   José '', ''De la Torre'', ''  Calle 1   y Av. Loja '')', i.caja));
+  t := (select nombre || '|' || apellido || '|' || direccion from public.socios where caja_id = i.caja and cedula = '0926687856');
+  perform pg_temp.anotar('Ficha válida: nombre y dirección se guardan limpios',
+    e = 'sin error' and t = 'María José|De la Torre|Calle 1 y Av. Loja', e || ' → ' || coalesce(t, 'nada'));
+
+  -- Una ficha antigua que no cumple (cédula, apellido corto, dirección ".") se sigue
+  -- editando si no se tocan esos datos
   perform set_config('role', 'postgres', true);
   alter table public.socios disable trigger validar_ficha;
-  insert into public.socios (caja_id, cedula, nombre, apellido) values (i.caja, '1234567890', 'Antigua', 'Ficha');
+  insert into public.socios (caja_id, cedula, nombre, apellido, direccion) values (i.caja, '1234567890', 'Antigua', 'Li', '.');
   alter table public.socios enable trigger validar_ficha;
   perform pg_temp.como(i.tes);
   e := pg_temp.error_de(format('update public.socios set telefono = ''0991234567'' where caja_id = %L and nombre = ''Antigua''', i.caja));
-  perform pg_temp.anotar('Ficha antigua: se edita sin tocar la cédula', e = 'sin error', e);
+  perform pg_temp.anotar('Ficha antigua: se edita sin tocar la cédula, el apellido ni la dirección', e = 'sin error', e);
+  e := pg_temp.error_de(format('update public.socios set direccion = ''..'' where caja_id = %L and nombre = ''Antigua''', i.caja));
+  perform pg_temp.anotar('Ficha antigua: una dirección nueva sin texto real se rechaza', e = 'DM400', e);
   e := pg_temp.error_de(format('update public.socios set cedula = ''1234567891'' where caja_id = %L and nombre = ''Antigua''', i.caja));
   perform pg_temp.anotar('Ficha antigua: una cédula nueva inválida se rechaza', e = 'DM400', e);
   e := pg_temp.error_de(format('delete from public.socios where caja_id = %L', i.caja));

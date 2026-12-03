@@ -2,10 +2,11 @@ import { TextField } from "./TextField"
 import { filtrarNombres } from "../lib/validacion"
 
 /**
- * Nombres y apellidos de una cuenta, en dos campos (Etapa 8, T2; revisión del 50 %).
- * Los mismos controles al registrarse y al editar el perfil: no dejan teclear números ni
- * signos (solo letras, espacio, apóstrofo y guion) y admiten hasta 60 caracteres. La
- * regla completa (al menos 3 caracteres) la aplica quien envía, con `validarNombres`.
+ * Nombres y apellidos en dos campos (Etapa 8, T2–T3; revisión del 50 %). Los mismos
+ * controles al registrarse, al editar el perfil y al crear, editar o reactivar la ficha
+ * de un socio: no dejan teclear números ni signos (solo letras, espacio, apóstrofo y
+ * guion) y admiten hasta 60 caracteres. La regla completa (al menos 3 caracteres) la
+ * aplica quien envía, con `validarNombres`.
  */
 
 export interface ValorNombres {
@@ -20,6 +21,8 @@ interface CamposNombresProps {
   /** Para limpiar el error de un campo al escribir en él */
   onEditar?: (campo: keyof ValorNombres) => void
   autoFocus?: boolean
+  /** De quién son: la cuenta propia (autocompleta el navegador) o la ficha de otra persona */
+  de?: "cuenta" | "ficha"
 }
 
 export function CamposNombres({
@@ -28,7 +31,9 @@ export function CamposNombres({
   errores = {},
   onEditar,
   autoFocus,
+  de = "cuenta",
 }: CamposNombresProps) {
+  const propia = de === "cuenta"
   function cambiar(campo: keyof ValorNombres, texto: string) {
     onChange({ ...valor, [campo]: filtrarNombres(texto) })
     onEditar?.(campo)
@@ -38,8 +43,8 @@ export function CamposNombres({
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <TextField
         label="Nombres"
-        name="given-name"
-        autoComplete="given-name"
+        name={propia ? "given-name" : "nombres"}
+        autoComplete={propia ? "given-name" : "off"}
         value={valor.nombres}
         onChange={(e) => cambiar("nombres", e.target.value)}
         maxLength={60}
@@ -50,8 +55,8 @@ export function CamposNombres({
       />
       <TextField
         label="Apellidos"
-        name="family-name"
-        autoComplete="family-name"
+        name={propia ? "family-name" : "apellidos"}
+        autoComplete={propia ? "family-name" : "off"}
         value={valor.apellidos}
         onChange={(e) => cambiar("apellidos", e.target.value)}
         maxLength={60}

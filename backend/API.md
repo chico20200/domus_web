@@ -72,7 +72,7 @@ Errores que pueden devolver además de los de cada ruta:
 Con el token de la persona y la clave pública se puede hablar directo con Supabase, sin pasar por este backend. Por eso las reglas de los datos también están en la base y no se pueden saltar:
 
 - Saldos, movimientos y pagos solo cambian con `registrar_movimiento` y `registrar_pago_credito`. Nadie escribe a mano un saldo, un movimiento ni un pago, y nadie borra filas.
-- Fichas: cédula ecuatoriana válida, teléfono y correo con forma correcta. Se guardan solo los dígitos. Una ficha antigua se puede editar sin tocar su cédula.
+- Fichas: cédula ecuatoriana válida, teléfono y correo con forma correcta. Se guardan solo los dígitos. Desde la `028`, nombres y apellidos de 3 a 60 letras (como el perfil), teléfono de hasta 10 dígitos (celular `09…` o fijo de 9; sin `+593`) y dirección opcional que, si se escribe, tiene al menos 5 caracteres y 3 letras. Cada dato se revisa solo si se inserta o cambia: una ficha antigua se puede editar sin tocar lo que no cumple.
 - Créditos: monto mayor a 0, tasa anual de 0,01 % a 100 %, plazo de 1 a 120 meses. La base calcula el total, la cuota y el saldo, y la solicitud nace `pendiente`. Cambios de estado permitidos: `pendiente → activo` (al aprobar, con fechas) y `activo ↔ vencido`. `pagado` lo pone el último pago.
 - Cuentas: nacen activas y en 0. Solo se cierran con saldo 0.
 - Perfil: nombres y apellidos por separado, cada uno de 3 a 60 letras (`027`; el nombre completo lo arma la base y no se escribe), teléfono de 10 dígitos. La foto la pone `poner_foto_perfil` (`012`).
@@ -373,7 +373,7 @@ Registra un nuevo socio.
 - Rol mínimo: `tesorero`
 - Body: `{ nombre, apellido, cedula, telefono?, email?, direccion?, fecha_ingreso? }`
 - 201: `{ message, socio }`
-- 400: `{ error }` si faltan campos requeridos o la cédula ya existe en la caja
+- 400: `{ error }` si faltan campos requeridos, la cédula ya existe en la caja o un dato no cumple las reglas de la ficha (ver "Reglas de los datos en la base")
 
 ### PUT /api/cajas/:cajaId/socios/:socioId
 

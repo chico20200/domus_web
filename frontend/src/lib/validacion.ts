@@ -9,6 +9,14 @@ export function soloDigitos(valor: string) {
 }
 
 /**
+ * Lo que se puede teclear en la cédula y el teléfono (Etapa 8, T3): solo dígitos. Lo
+ * pegado con espacios o guiones queda limpio; las letras no entran.
+ */
+export function filtrarDigitos(valor: string) {
+  return valor.replace(/\D/g, "")
+}
+
+/**
  * Cédula ecuatoriana: 10 dígitos, provincia 01–24 o 30 (registrados en el exterior),
  * tercer dígito menor que 6 (persona natural) y dígito verificador del módulo 10.
  */
@@ -32,15 +40,30 @@ export function validarCedula(valor: string): string {
 }
 
 /**
- * Teléfono opcional: celular de 10 dígitos (09…), fijo de 9 dígitos con código de
- * provincia (02…07), o el mismo número con +593 y sin el 0 inicial.
+ * Teléfono opcional de la ficha: celular de 10 dígitos (09…) o fijo de 9 con el código de
+ * provincia (02…07). Desde la migración 028 ya no se acepta la forma con +593: el campo
+ * admite solo dígitos, hasta 10.
  */
 export function validarTelefono(valor: string): string {
   const t = soloDigitos(valor)
   if (!t) return ""
   if (/^09\d{8}$/.test(t) || /^0[2-7]\d{7}$/.test(t)) return ""
-  if (/^\+5939\d{8}$/.test(t) || /^\+593[2-7]\d{7}$/.test(t)) return ""
   return "Usa un celular de 10 dígitos (09…) o un fijo de 9 con el código de provincia"
+}
+
+/**
+ * Dirección de la ficha (Etapa 8, T3; migración 028): opcional salvo al reactivar; si se
+ * escribe, al menos 5 caracteres y 3 letras. "Calle 1" o "Quito" sí, "." o "s/n" no.
+ */
+export function validarDireccion(valor: string, obligatoria = false): string {
+  const d = limpiarNombres(valor)
+  if (!d) return obligatoria ? "Escribe su dirección actual" : ""
+  const letras = d.replace(/[^\p{L}]/gu, "").length
+  if (d.length < 5 || letras < 3) {
+    return "Escribe una dirección real: al menos 5 caracteres, con calle o sector"
+  }
+  if (d.length > 160) return "La dirección tiene hasta 160 caracteres"
+  return ""
 }
 
 /** Correo opcional, con la forma básica nombre@dominio.algo */
@@ -51,17 +74,25 @@ export function validarCorreo(valor: string): string {
 }
 
 /**
- * Nombres o apellidos de una cuenta (Etapa 8, T1–T2; migración 027): obligatorios, solo
+ * Nombres o apellidos de una cuenta (Etapa 8, T1–T2; migración 027) o de una ficha (T3;
+ * migración 028): obligatorios, solo
  * letras, con espacios, tildes, ñ, apóstrofo y guion ("María José", "O'Neil",
  * "Ruiz-Tagle"), de 3 a 60 caracteres. La misma regla validan el backend
  * (backend/utils/nombres.js) y la base (private.validar_nombres).
  */
-export function validarNombres(valor: string, que: "nombres" | "apellidos"): string {
+export function validarNombres(
+  valor: string,
+  que: "nombres" | "apellidos",
+  de: "cuenta" | "ficha" = "cuenta",
+): string {
+  // En la cuenta habla la persona ("Tus nombres"); en la ficha, quien la registra ("Los
+  // nombres"), igual que private.validar_nombre_ficha (028)
+  const sujeto = de === "cuenta" ? `Tus ${que}` : `Los ${que}`
   const n = limpiarNombres(valor)
-  if (!n) return `Escribe tus ${que}`
-  if (!/^[\p{L}][\p{L}' -]*$/u.test(n)) return `Tus ${que} llevan solo letras y espacios`
-  if (n.length < 3) return `Tus ${que} tienen al menos 3 caracteres`
-  if (n.length > 60) return `Tus ${que} tienen hasta 60 caracteres`
+  if (!n) return de === "cuenta" ? `Escribe tus ${que}` : `Escribe los ${que}`
+  if (!/^[\p{L}][\p{L}' -]*$/u.test(n)) return `${sujeto} llevan solo letras y espacios`
+  if (n.length < 3) return `${sujeto} tienen al menos 3 caracteres`
+  if (n.length > 60) return `${sujeto} tienen hasta 60 caracteres`
   return ""
 }
 

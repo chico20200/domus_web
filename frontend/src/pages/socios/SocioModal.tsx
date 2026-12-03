@@ -1,14 +1,24 @@
 import { useState } from "react"
-import { IdCard, Mail, Phone } from "lucide-react"
+import { Mail } from "lucide-react"
 import { Modal } from "../../components/Modal"
 import { AYUDA } from "../../lib/ayuda"
 import { Form } from "../../components/Form"
 import { Button } from "../../components/Button"
 import { TextField } from "../../components/TextField"
+import { CamposNombres } from "../../components/CamposNombres"
+import { CampoCedula, CampoTelefono } from "../../components/CamposDigitos"
 import { sociosService } from "../../api/socios.service"
 import type { Socio } from "../../api/socios.types"
 import { fecha, hoyISO } from "../../lib/format"
-import { soloDigitos, validarCedula, validarCorreo, validarTelefono } from "../../lib/validacion"
+import {
+  limpiarNombres,
+  soloDigitos,
+  validarCedula,
+  validarCorreo,
+  validarDireccion,
+  validarNombres,
+  validarTelefono,
+} from "../../lib/validacion"
 
 /**
  * Registrar o editar la ficha de un socio (HU-O01). La ficha es el registro contable de
@@ -18,6 +28,10 @@ import { soloDigitos, validarCedula, validarCorreo, validarTelefono } from "../.
  *
  * Con un socio inactivo, el mismo formulario lo reactiva (Etapa 7, T8): sus datos de
  * antes, para revisarlos, salvo la dirección, que se escribe de nuevo y es obligatoria.
+ *
+ * Nombres, cédula y teléfono usan los mismos controles que el registro y el perfil
+ * (Etapa 8, T3). Al editar, cada dato se revisa solo si cambió, igual que la base
+ * (migraciones 005 y 028): una ficha antigua que no cumple se sigue editando.
  */
 
 interface Props {
@@ -50,28 +64,48 @@ export function SocioModal({ cajaId, socio, reactivar = false, onCerrar, onGuard
   const [errorGeneral, setErrorGeneral] = useState("")
   const [guardando, setGuardando] = useState(false)
 
+  function poner(campo: Campo, valor: string) {
+    setForm((f) => ({ ...f, [campo]: valor }))
+    if (errores[campo]) setErrores((er) => ({ ...er, [campo]: undefined }))
+  }
+
   function cambiar(campo: Campo) {
-    return (e: { target: { value: string } }) => {
-      setForm((f) => ({ ...f, [campo]: e.target.value }))
-      if (errores[campo]) setErrores((er) => ({ ...er, [campo]: undefined }))
-    }
+    return (e: { target: { value: string } }) => poner(campo, e.target.value)
+  }
+
+  /** ¿Hay que revisar este dato? En una ficha nueva, siempre; al editar, si cambió */
+  function revisar(campo: Campo, limpiar: (v: string) => string = limpiarNombres) {
+    return (
+      !editando || limpiar(form[campo]) !== limpiar((socio[campo as keyof Socio] as string) ?? "")
+    )
   }
 
   function validar(): Errores {
     const e: Errores = {}
-    if (!form.nombre.trim()) e.nombre = "Escribe el nombre"
-    if (!form.apellido.trim()) e.apellido = "Escribe el apellido"
-    // Al editar, la cédula se revisa solo si cambió: hay fichas antiguas sin verificar
-    const cedulaCambio = !editando || soloDigitos(form.cedula) !== soloDigitos(socio.cedula)
-    if (cedulaCambio) {
+    if (revisar("nombre")) {
+      const n = validarNombres(form.nombre, "nombres", "ficha")
+      if (n) e.nombre = n
+    }
+    if (revisar("apellido")) {
+      const a = validarNombres(form.apellido, "apellidos", "ficha")
+      if (a) e.apellido = a
+    }
+    // Hay fichas antiguas con cédulas sin verificar
+    if (revisar("cedula", soloDigitos)) {
       const c = validarCedula(form.cedula)
       if (c) e.cedula = c
     }
-    const t = validarTelefono(form.telefono)
-    if (t) e.telefono = t
+    if (revisar("telefono", soloDigitos)) {
+      const t = validarTelefono(form.telefono)
+      if (t) e.telefono = t
+    }
     const m = validarCorreo(form.email)
     if (m) e.email = m
-    if (reactivando && !form.direccion.trim()) e.direccion = "Escribe su dirección actual"
+    // Al reactivar la dirección siempre se escribe de nuevo (el formulario empieza vacío)
+    if (reactivando || revisar("direccion")) {
+      const d = validarDireccion(form.direccion, reactivando)
+      if (d) e.direccion = d
+    }
     if (!editando && !form.fecha_ingreso) e.fecha_ingreso = "Indica la fecha de ingreso"
     if (!editando && form.fecha_ingreso > hoyISO()) {
       e.fecha_ingreso = "La fecha de ingreso no puede ser futura"
@@ -85,12 +119,12 @@ export function SocioModal({ cajaId, socio, reactivar = false, onCerrar, onGuard
     setErrorGeneral("")
     if (Object.keys(e).length > 0) return
     const datos = {
-      nombre: form.nombre.trim(),
-      apellido: form.apellido.trim(),
+      nombre: limpiarNombres(form.nombre),
+      apellido: limpiarNombres(form.apellido),
       cedula: soloDigitos(form.cedula),
       telefono: soloDigitos(form.telefono),
       email: form.email.trim(),
-      direccion: form.direccion.trim(),
+      direccion: limpiarNombres(form.direccion),
     }
     setGuardando(true)
     try {
@@ -148,45 +182,29 @@ export function SocioModal({ cajaId, socio, reactivar = false, onCerrar, onGuard
         }
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <TextField
-            label="Nombre"
-            value={form.nombre}
-            onChange={cambiar("nombre")}
-            autoComplete="off"
-            maxLength={60}
-            error={errores.nombre}
-            required
-          />
-          <TextField
-            label="Apellido"
-            value={form.apellido}
-            onChange={cambiar("apellido")}
-            autoComplete="off"
-            maxLength={60}
-            error={errores.apellido}
-            required
-          />
-          <TextField
-            label="Cédula"
+          <div className="sm:col-span-2">
+            <CamposNombres
+              de="ficha"
+              valor={{ nombres: form.nombre, apellidos: form.apellido }}
+              onChange={(v) => setForm((f) => ({ ...f, nombre: v.nombres, apellido: v.apellidos }))}
+              errores={{ nombres: errores.nombre, apellidos: errores.apellido }}
+              onEditar={(campo) =>
+                setErrores((er) => ({
+                  ...er,
+                  [campo === "nombres" ? "nombre" : "apellido"]: undefined,
+                }))
+              }
+            />
+          </div>
+          <CampoCedula
             value={form.cedula}
-            onChange={cambiar("cedula")}
-            inputMode="numeric"
-            maxLength={12}
-            placeholder="10 dígitos"
-            icon={IdCard}
+            onChange={(v) => poner("cedula", v)}
             error={errores.cedula}
-            required
           />
-          <TextField
-            label="Teléfono"
-            type="tel"
+          <CampoTelefono
             value={form.telefono}
-            onChange={cambiar("telefono")}
-            inputMode="tel"
-            maxLength={16}
-            placeholder="09XXXXXXXX"
-            icon={Phone}
-            hint="Opcional."
+            onChange={(v) => poner("telefono", v)}
+            hint="Opcional. Celular de 10 dígitos o fijo de 9."
             error={errores.telefono}
           />
           <div className="sm:col-span-2">
@@ -218,7 +236,7 @@ export function SocioModal({ cajaId, socio, reactivar = false, onCerrar, onGuard
                   ? socio.direccion
                     ? `Antes: ${socio.direccion}. Escríbela de nuevo, aunque no haya cambiado.`
                     : "Escribe dónde vive ahora."
-                  : "Opcional."
+                  : "Opcional. Calle, número y sector."
               }
               error={errores.direccion}
               required={reactivando}

@@ -1,7 +1,7 @@
 // src/pages/ProfilePage.tsx
 import { useCallback, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { LogOut, Pencil, Phone } from "lucide-react"
+import { LogOut, Pencil } from "lucide-react"
 import { useAuth } from "../context/AuthContext"
 import { useNotif } from "../context/NotifContext"
 import { profileService } from "../api/profile.service"
@@ -16,8 +16,8 @@ import { PageShell } from "../components/layout/PageShell"
 import { Panel } from "../components/Panel"
 import { Button } from "../components/Button"
 import { Form } from "../components/Form"
-import { TextField } from "../components/TextField"
 import { CamposNombres, type ValorNombres } from "../components/CamposNombres"
+import { CampoTelefono } from "../components/CamposDigitos"
 import { LoadingState } from "../components/LoadingState"
 import { Badge } from "../components/Badge"
 import { useDatos } from "../lib/useDatos"
@@ -225,19 +225,13 @@ function EditarDatos({
           onEditar={(campo) => setErrores((er) => ({ ...er, [campo]: undefined }))}
           autoFocus
         />
-        <TextField
-          label="Teléfono"
-          type="tel"
+        <CampoTelefono
           value={telefono}
-          onChange={(e) => {
-            setTelefono(e.target.value)
+          onChange={(valor) => {
+            setTelefono(valor)
             setErrores((er) => ({ ...er, telefono: undefined }))
           }}
-          inputMode="tel"
           autoComplete="tel"
-          maxLength={14}
-          placeholder="09XXXXXXXX"
-          icon={Phone}
           hint="Opcional. 10 dígitos."
           error={errores.telefono}
         />

@@ -1,7 +1,15 @@
 // src/lib/importacion/validar.ts
 import { MODULOS, type Columna, type ModuloImportacion } from "./modulos"
 import type { ArchivoCrudo, Crudo } from "./leer"
-import { validarCedula, validarCorreo, validarTelefono, soloDigitos } from "../validacion"
+import {
+  limpiarNombres,
+  soloDigitos,
+  validarCedula,
+  validarCorreo,
+  validarDireccion,
+  validarNombres,
+  validarTelefono,
+} from "../validacion"
 import { normalizar } from "../texto"
 import { moneda } from "../format"
 
@@ -406,21 +414,29 @@ function revisar(modulo: ModuloImportacion, archivo: ArchivoCrudo, ctx: Contexto
         continue
       }
       vistas.set(cedula, fila)
-      const tel = validarTelefono(String(v.telefono))
-      const correo = validarCorreo(String(v.email))
-      if (tel) errores.push({ hoja: h1.nombre, fila, columna: "Teléfono", mensaje: tel })
-      if (correo) errores.push({ hoja: h1.nombre, fila, columna: "Correo", mensaje: correo })
-      if (tel || correo) continue
+      // Las mismas reglas que la ficha (migración 028): la base las vuelve a revisar
+      const revisiones: [string, string][] = [
+        ["Nombres", validarNombres(String(v.nombre), "nombres", "ficha")],
+        ["Apellidos", validarNombres(String(v.apellido), "apellidos", "ficha")],
+        ["Teléfono", validarTelefono(String(v.telefono))],
+        ["Correo", validarCorreo(String(v.email))],
+        ["Dirección", validarDireccion(String(v.direccion))],
+      ]
+      const fallas = revisiones.filter(([, mensaje]) => mensaje)
+      for (const [columna, mensaje] of fallas) {
+        errores.push({ hoja: h1.nombre, fila, columna, mensaje })
+      }
+      if (fallas.length > 0) continue
       socios.push({
         fila,
         ciclo: cicloDe(v.fecha_ingreso as string),
         cedula,
-        nombre: String(v.nombre),
-        apellido: String(v.apellido),
+        nombre: limpiarNombres(String(v.nombre)),
+        apellido: limpiarNombres(String(v.apellido)),
         fecha_ingreso: v.fecha_ingreso as string,
         telefono: soloDigitos(String(v.telefono)),
         email: String(v.email),
-        direccion: String(v.direccion),
+        direccion: limpiarNombres(String(v.direccion)),
       })
     }
     return { errores, avisos, filas, datos: { modulo, socios } }
