@@ -12,20 +12,32 @@ import { IndicadorContrasena } from "../components/IndicadorContrasena"
 import { validarContrasena } from "../lib/validacion"
 
 /**
- * Nueva contraseña desde el enlace del correo. Supabase pone el token en el hash:
- * /reset-password#access_token=eyJ...&type=recovery
+ * Nueva contraseña desde el enlace del correo. Dos formas de enlace:
+ *
+ * - Desde la Etapa 8 (T12), la plantilla lleva a /reset-password?token_hash=…&type=recovery
+ *   y el enlace se usa recién al guardar la contraseña (`/auth/reset-password`). Así un
+ *   escáner de correo que abre el enlace antes que la persona no lo gasta.
+ * - La de antes, que sigue sirviendo mientras la plantilla no cambie: Supabase usa el
+ *   enlace al abrirlo y pone la sesión en el hash (#access_token=…&type=recovery).
  */
-function tokenDelEnlace(): string | null {
+type Enlace = { tokenHash: string } | { token: string } | null
+
+function enlaceDelCorreo(): Enlace {
+  const consulta = new URLSearchParams(window.location.search)
+  const tokenHash = consulta.get("token_hash")
+  if (tokenHash && consulta.get("type") === "recovery") return { tokenHash }
   const params = new URLSearchParams(window.location.hash.replace("#", ""))
   const token = params.get("access_token")
-  return token && params.get("type") === "recovery" ? token : null
+  return token && params.get("type") === "recovery" ? { token } : null
 }
 
 type Campo = "password" | "confirm"
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate()
-  const [token] = useState(tokenDelEnlace)
+  const [enlace] = useState(enlaceDelCorreo)
+  const token = enlace && "token" in enlace ? enlace.token : null
+  const [vencido, setVencido] = useState(false)
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
   const [errores, setErrores] = useState<Partial<Record<Campo, string>>>({})
@@ -37,6 +49,11 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     if (token) localStorage.setItem("token", token)
   }, [token])
+
+  // El enlace no se queda en la barra de direcciones ni en el historial
+  useEffect(() => {
+    if (enlace) history.replaceState(null, "", location.pathname)
+  }, [enlace])
 
   // Tras cambiarla, lleva al inicio de sesión; el enlace de la vista de éxito no espera
   useEffect(() => {
@@ -54,11 +71,19 @@ export default function ResetPasswordPage() {
     if (Object.keys(e).length > 0) return
     setCargando(true)
     try {
-      await authService.updatePassword(password)
-      // El token de recuperación ya no sirve
-      localStorage.removeItem("token")
+      if (enlace && "tokenHash" in enlace) {
+        await authService.restablecerContrasena(enlace.tokenHash, password)
+      } else {
+        await authService.updatePassword(password)
+        // El token de recuperación ya no sirve
+        localStorage.removeItem("token")
+      }
       setListo(true)
     } catch (err) {
+      if (err instanceof ApiError && err.datos.codigo === "enlace_vencido") {
+        setVencido(true)
+        return
+      }
       const mensaje = err instanceof Error ? err.message : "No se pudo cambiar la contraseña"
       // Si el backend rechaza la contraseña, el error va en ese campo
       if (err instanceof ApiError && err.datos.campo === "password") {
@@ -69,7 +94,7 @@ export default function ResetPasswordPage() {
     }
   }
 
-  if (!token) {
+  if (!enlace || vencido) {
     return (
       <PaginaAcceso
         titulo="El enlace no es válido"

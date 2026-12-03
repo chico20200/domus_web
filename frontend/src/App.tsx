@@ -7,6 +7,7 @@ import Login from "./pages/Login"
 import ProfilePage from "./pages/ProfilePage"
 import ForgotPasswordPage from "./pages/ForgotPasswordPage"
 import ResetPasswordPage from "./pages/ResetPasswordPage"
+import ConfirmarCorreoPage from "./pages/ConfirmarCorreoPage"
 import Register from "./pages/Register"
 import { CajaProvider } from "./context/CajaProvider"
 import CajasPage from "./pages/CajasPage"
@@ -54,6 +55,7 @@ export default function App() {
                 <Route path="/register" element={<Register />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route path="/confirmar" element={<ConfirmarCorreoPage />} />
 
                 {/* Selección de caja — protegida pero sin layout */}
                 <Route

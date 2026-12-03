@@ -28,6 +28,10 @@ function avisoDelEnlace(): { ok: boolean; texto: string } | null {
         "Se cerró tu sesión porque la administración de DOMUS bloqueó tu cuenta. Inicia sesión para ver el motivo.",
     }
   }
+  // Desde /confirmar (Etapa 8, T12), tras pulsar "Confirmar mi correo"
+  if (p.has("confirmado")) {
+    return { ok: true, texto: "Tu correo quedó confirmado. Ya puedes iniciar sesión." }
+  }
   if (p.get("error_code") || p.get("error")) {
     return {
       ok: false,

@@ -192,6 +192,52 @@ router.post("/update-password", verifyToken, async (req, res) => {
   return res.json({ message: "Contraseña actualizada correctamente" })
 })
 
+// ─── Enlaces del correo que se usan con un clic de la persona (Etapa 8, T12) ─────────
+// Los escáneres de correo (los "vínculos seguros" de Outlook) abren los enlaces antes que
+// la persona: el 27 nov uno gastó el de confirmación de la tutora. Desde T12 las
+// plantillas llevan a páginas de DOMUS con el `token_hash` y el enlace se usa recién
+// cuando la persona pulsa el botón (confirmar) o guarda la contraseña (recuperar). Un
+// escáner abre la página pero no pulsa nada.
+
+const ENLACE_VENCIDO = "El enlace venció o ya se usó. Pide otro desde el inicio de sesión."
+
+// POST /api/auth/confirm  { token_hash }
+router.post("/confirm", async (req, res) => {
+  const { token_hash } = req.body ?? {}
+  if (!token_hash || typeof token_hash !== "string") {
+    return res.status(400).json({ error: ENLACE_VENCIDO, codigo: "enlace_vencido" })
+  }
+  const { error } = await supabaseAuth.auth.verifyOtp({ token_hash, type: "email" })
+  if (error) {
+    if (error.status === 429) return res.status(429).json({ error: LIMITE_INTENTOS })
+    return res.status(400).json({ error: ENLACE_VENCIDO, codigo: "enlace_vencido" })
+  }
+  return res.json({ message: "Correo confirmado" })
+})
+
+// POST /api/auth/reset-password  { token_hash, password }
+// La contraseña se revisa antes de usar el enlace: si no cumple, el enlace sigue sirviendo.
+router.post("/reset-password", async (req, res) => {
+  const { token_hash, password } = req.body ?? {}
+  const errorContrasena = validarContrasena(password)
+  if (errorContrasena) return res.status(400).json({ error: errorContrasena, campo: "password" })
+  if (!token_hash || typeof token_hash !== "string") {
+    return res.status(400).json({ error: ENLACE_VENCIDO, codigo: "enlace_vencido" })
+  }
+
+  const { data, error } = await supabaseAuth.auth.verifyOtp({ token_hash, type: "recovery" })
+  if (error || !data?.user) {
+    if (error?.status === 429) return res.status(429).json({ error: LIMITE_INTENTOS })
+    return res.status(400).json({ error: ENLACE_VENCIDO, codigo: "enlace_vencido" })
+  }
+
+  const { error: errorCambio } = await supabaseAdmin.auth.admin.updateUserById(data.user.id, {
+    password,
+  })
+  if (errorCambio) return res.status(500).json({ error: "No se pudo cambiar la contraseña" })
+  return res.json({ message: "Contraseña cambiada" })
+})
+
 // POST /api/auth/change-password  { actual, nueva }  ← con la sesión abierta (Etapa 8, T5)
 // Cambiar la contraseña desde el menú de la cuenta. Pide la actual: una sesión abierta en
 // un equipo prestado no basta para cambiarla. La actual se comprueba iniciando sesión con

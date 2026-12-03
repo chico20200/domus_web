@@ -176,6 +176,27 @@ Reenvía el correo de confirmación de registro (el enlace vuelve a `${FRONTEND_
 - 400: `{ error }` sin correo
 - 429: `{ error }` si se pidieron demasiados correos seguidos
 
+### POST /api/auth/confirm
+
+Confirma el correo de una cuenta nueva con el `token_hash` del enlace del correo (Etapa 8, T12). La página `/confirmar` lo llama cuando la persona pulsa "Confirmar mi correo", no al abrirse, para que un escáner de correo no gaste el enlace. Ver `correos/README.md`.
+
+- Auth: No
+- Body: `{ token_hash }`
+- 200: `{ message }`
+- 400: `{ error, codigo: 'enlace_vencido' }` si falta, venció o ya se usó
+- 429: `{ error }` si hubo demasiados intentos seguidos
+
+### POST /api/auth/reset-password
+
+Pone una contraseña nueva con el `token_hash` del correo de recuperación (Etapa 8, T12). La contraseña se valida antes de usar el enlace: si no cumple, el enlace sigue sirviendo.
+
+- Auth: No
+- Body: `{ token_hash, password }`
+- 200: `{ message }`
+- 400: `{ error, campo: 'password' }` si la contraseña no cumple la política; `{ error, codigo: 'enlace_vencido' }` si el enlace falta, venció o ya se usó
+- 429: `{ error }` si hubo demasiados intentos seguidos
+- 500: `{ error }` si no se pudo guardar
+
 ### POST /api/auth/forgot-password
 
 Envía correo de recuperación de contraseña (redirige a `${FRONTEND_URL}/reset-password`).
