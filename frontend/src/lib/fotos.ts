@@ -12,6 +12,8 @@ import { cajasService } from "../api/cajas.service"
  */
 
 export interface DatosMiPerfil {
+  nombres: string
+  apellidos: string
   nombre: string
   foto_url: string | null
 }
@@ -60,7 +62,12 @@ function crearAlmacen<T>(cargar: (clave: string) => Promise<T>) {
 
 const perfiles = crearAlmacen<DatosMiPerfil>(async () => {
   const { profile } = await profileService.getMe()
-  return { nombre: profile.nombre, foto_url: profile.foto_url }
+  return {
+    nombres: profile.nombres,
+    apellidos: profile.apellidos,
+    nombre: profile.nombre,
+    foto_url: profile.foto_url,
+  }
 })
 
 const cajas = crearAlmacen<string | null>(async (cajaId) => {

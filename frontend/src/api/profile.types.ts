@@ -3,6 +3,9 @@
 // Lo que devuelve GET /api/profiles/me
 export interface Profile {
   id: string
+  nombres: string
+  apellidos: string
+  /** Nombres y apellidos juntos; lo arma la base (migración 027) y no se escribe */
   nombre: string
   telefono: string
   /** Enlace firmado de la foto de perfil (T17), válido una hora; null si no tiene */
@@ -30,7 +33,8 @@ export interface GetProfileResponse {
 // Lo que envías en PUT /api/profiles/me
 // Todos opcionales — el backend solo actualiza los que lleguen
 export interface UpdateProfileRequest {
-  nombre?: string
+  nombres?: string
+  apellidos?: string
   telefono?: string
 }
 

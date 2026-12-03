@@ -8,7 +8,7 @@ import { profileService } from "../api/profile.service"
 import { cajasService } from "../api/cajas.service"
 import type { EstadoCuenta, Profile } from "../api/profile.types"
 import { Avatar } from "../components/Avatar"
-import { iniciales } from "../lib/texto"
+import { inicialesCuenta } from "../lib/texto"
 import { EditorFoto } from "../components/EditorFoto"
 import { publicarMiPerfil } from "../lib/fotos"
 import type { MiCaja } from "../api/cajas.types"
@@ -17,16 +17,22 @@ import { Panel } from "../components/Panel"
 import { Button } from "../components/Button"
 import { Form } from "../components/Form"
 import { TextField } from "../components/TextField"
+import { CamposNombres, type ValorNombres } from "../components/CamposNombres"
 import { LoadingState } from "../components/LoadingState"
 import { Badge } from "../components/Badge"
 import { useDatos } from "../lib/useDatos"
 import { AYUDA } from "../lib/ayuda"
 import { ESTADO_USUARIO, motivoEstado } from "../lib/cuentaUsuario"
 import { ETIQUETA_ROL } from "../lib/roles"
-import { soloDigitos, validarNombrePerfil, validarTelefonoPerfil } from "../lib/validacion"
+import {
+  limpiarNombres,
+  soloDigitos,
+  validarNombres,
+  validarTelefonoPerfil,
+} from "../lib/validacion"
 
 /**
- * Perfil de la cuenta: nombre y teléfono (HU016), el estado de la cuenta con su motivo
+ * Perfil de la cuenta: nombres, apellidos y teléfono (HU016; dos campos desde la Etapa 8), el estado de la cuenta con su motivo
  * (HU-A03), las cajas con el rol en cada una (§8, rol y membresía) y cerrar sesión. El
  * correo es el de inicio de sesión y no se edita aquí.
  */
@@ -41,7 +47,12 @@ export default function ProfilePage() {
   // Lo que se lee aquí es lo más nuevo: la barra superior lo toma de aquí
   useEffect(() => {
     if (user && perfil)
-      publicarMiPerfil(user.id, { nombre: perfil.nombre, foto_url: perfil.foto_url })
+      publicarMiPerfil(user.id, {
+        nombres: perfil.nombres,
+        apellidos: perfil.apellidos,
+        nombre: perfil.nombre,
+        foto_url: perfil.foto_url,
+      })
   }, [user, perfil])
 
   if (cargando) {
@@ -80,7 +91,7 @@ export default function ProfilePage() {
           avatar={
             <Avatar
               url={perfil.foto_url}
-              texto={iniciales(perfil.nombre, correo)}
+              texto={inicialesCuenta(perfil, correo)}
               tamano="lg"
               onFalla={recargar}
             />
@@ -149,7 +160,7 @@ export default function ProfilePage() {
   )
 }
 
-type Errores = Partial<Record<"nombre" | "telefono", string>>
+type Errores = Partial<Record<"nombres" | "apellidos" | "telefono", string>>
 
 function EditarDatos({
   perfil,
@@ -160,7 +171,10 @@ function EditarDatos({
   onCancelar: () => void
   onGuardado: () => void | Promise<void>
 }) {
-  const [nombre, setNombre] = useState(perfil.nombre ?? "")
+  const [nombres, setNombres] = useState<ValorNombres>({
+    nombres: perfil.nombres ?? "",
+    apellidos: perfil.apellidos ?? "",
+  })
   const [telefono, setTelefono] = useState(perfil.telefono ?? "")
   const [errores, setErrores] = useState<Errores>({})
   const [errorGeneral, setErrorGeneral] = useState("")
@@ -168,8 +182,10 @@ function EditarDatos({
 
   async function guardar() {
     const e: Errores = {}
-    const en = validarNombrePerfil(nombre)
-    if (en) e.nombre = en
+    const en = validarNombres(nombres.nombres, "nombres")
+    if (en) e.nombres = en
+    const ea = validarNombres(nombres.apellidos, "apellidos")
+    if (ea) e.apellidos = ea
     const et = validarTelefonoPerfil(telefono)
     if (et) e.telefono = et
     setErrores(e)
@@ -178,7 +194,8 @@ function EditarDatos({
     setGuardando(true)
     try {
       await profileService.updateMe({
-        nombre: nombre.trim().replace(/\s+/g, " "),
+        nombres: limpiarNombres(nombres.nombres),
+        apellidos: limpiarNombres(nombres.apellidos),
         telefono: soloDigitos(telefono),
       })
       await onGuardado()
@@ -201,18 +218,11 @@ function EditarDatos({
           </>
         }
       >
-        <TextField
-          label="Nombre completo"
-          value={nombre}
-          onChange={(e) => {
-            setNombre(e.target.value)
-            setErrores((er) => ({ ...er, nombre: undefined }))
-          }}
-          autoComplete="name"
-          maxLength={80}
-          hint="Al menos 6 caracteres, solo letras."
-          error={errores.nombre}
-          required
+        <CamposNombres
+          valor={nombres}
+          onChange={setNombres}
+          errores={errores}
+          onEditar={(campo) => setErrores((er) => ({ ...er, [campo]: undefined }))}
           autoFocus
         />
         <TextField

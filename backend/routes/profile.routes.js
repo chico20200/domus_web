@@ -56,11 +56,13 @@ router.get("/me", async (req, res) => {
 
 router.put("/me", async (req, res) => {
   const userId = req.user.id
-  const { nombre, telefono } = req.body
+  const { nombres, apellidos, telefono } = req.body
 
-  // La foto va por PUT /me/foto
+  // La foto va por PUT /me/foto. `nombre` (el completo) lo arma la base con nombres y
+  // apellidos (migración 027) y no se escribe.
   const updates = {}
-  if (nombre !== undefined) updates.nombre = nombre
+  if (nombres !== undefined) updates.nombres = nombres
+  if (apellidos !== undefined) updates.apellidos = apellidos
   if (telefono !== undefined) updates.telefono = telefono
 
   if (Object.keys(updates).length === 0) {
@@ -71,10 +73,10 @@ router.put("/me", async (req, res) => {
     .from("profiles")
     .update(updates)
     .eq("id", userId)
-    .select("id, nombre, telefono, foto")
+    .select("id, nombres, apellidos, nombre, telefono, foto")
     .single()
 
-  // El nombre y el teléfono los valida la base (migración 005) y responde 400
+  // Nombres, apellidos y teléfono los valida la base (migraciones 005 y 027) y responde 400
   if (error) return responderError(res, error)
 
   const { foto, ...perfil } = data

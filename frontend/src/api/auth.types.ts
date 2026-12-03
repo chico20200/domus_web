@@ -11,9 +11,9 @@ interface LoginRequest {
 interface RegisterRequest {
   email: string
   password: string
-  // Tu backend: const { email, password } = req.body
-  // Mismo shape que Login — pero son interfaces separadas
-  // porque en el futuro Register podría pedir más campos (nombre, etc.)
+  /** Nombres y apellidos en dos campos (Etapa 8, T2); el backend los valida */
+  nombres: string
+  apellidos: string
 }
 
 interface ForgotPasswordRequest {

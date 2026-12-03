@@ -6,7 +6,7 @@ import { useCaja } from "../../context/CajaContext"
 import { CampanaPendientes } from "./CampanaPendientes"
 import { BotonIcono } from "./BotonIcono"
 import { Avatar } from "../Avatar"
-import { iniciales } from "../../lib/texto"
+import { inicialesCuenta } from "../../lib/texto"
 import { useMiPerfil } from "../../lib/fotos"
 
 interface TopBarProps {
@@ -44,7 +44,7 @@ export function TopBar({ titulo }: TopBarProps) {
         >
           <Avatar
             url={perfil?.foto_url}
-            texto={iniciales(perfil?.nombre, user?.email)}
+            texto={inicialesCuenta(perfil, user?.email)}
             tamano="sm"
             onFalla={refrescar}
           />
