@@ -1,6 +1,6 @@
 // src/pages/Register.tsx
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useLocation, useNavigate } from "react-router-dom"
 import { Mail, MailCheck } from "lucide-react"
 import { useAuth } from "../context/AuthContext"
 import { authService } from "../api/auth.service"
@@ -28,7 +28,9 @@ export default function Register() {
   const { login } = useAuth()
 
   const [nombres, setNombres] = useState<ValorNombres>({ nombres: "", apellidos: "" })
-  const [email, setEmail] = useState("")
+  // Desde el inicio de sesión, con un correo sin cuenta, llega ya escrito
+  const desdeLogin = (useLocation().state as { email?: unknown } | null)?.email
+  const [email, setEmail] = useState(typeof desdeLogin === "string" ? desdeLogin : "")
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
   const [errores, setErrores] = useState<Partial<Record<Campo, string>>>({})

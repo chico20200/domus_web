@@ -164,7 +164,7 @@ Inicia sesión y devuelve el JWT de sesión.
 - Body: `{ email, password }`
 - 200: `{ message, token, user: { id, email } }`
 - 400: `{ error }` si faltan campos
-- 401: `{ error: 'Credenciales incorrectas' }`
+- 401: `{ error, campo: 'email', codigo: 'correo_sin_cuenta' }` si el correo no tiene cuenta ("No hay ninguna cuenta con este correo"), o `{ error, campo: 'password', codigo: 'contrasena_incorrecta' }` si la cuenta existe y la contraseña no es la correcta. Lo decide la función `existe_cuenta` (migración `030`, solo con la clave de servicio). Si esa consulta falla: `{ error: 'El correo o la contraseña no son correctos' }`, sin código.
 - 403: `{ error, codigo: 'correo_sin_confirmar' }` si la contraseña es correcta pero el correo no se confirmó
 - 403: `{ error, codigo: 'cuenta_bloqueada', motivo, bloqueada_en }` si la contraseña es correcta pero la cuenta está bloqueada; no se entrega el token
 
