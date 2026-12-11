@@ -8,6 +8,9 @@ import { fecha, moneda } from "../../lib/format"
  * que se le retiene por cada crédito y espacio para firmar. Se arma con la liquidación
  * guardada (su `detalle` es lo que se vio al registrarla), así que se puede volver a
  * descargar igual desde el historial.
+ *
+ * Cada texto dice solo lo que pasó (E9-T6, C-09): lo retenido aparece solo si hubo deuda,
+ * el interés no cobrado solo si lo hubo, y el interés del ciclo solo si recibió alguno.
  */
 
 // Naranja de acción del modo claro (#b26000), como los demás PDF
@@ -95,12 +98,13 @@ export function armarPdfLiquidacion(l: LiquidacionGuardada, nombreCaja: string):
     y = doc.lastAutoTable.finalY + 4
     doc.setFontSize(8)
     doc.setTextColor(85)
-    const nota = doc.splitTextToSize(
-      "Con lo retenido sus créditos quedan pagados. El interés de las cuotas que aún no vencían no se cobra.",
-      ancho,
-    )
-    doc.text(nota, MARGEN, y + 3)
-    y += nota.length * 4 + 8
+    const nota = doc.splitTextToSize(notaCreditos(l), ancho)
+    if (nota.length > 0) {
+      doc.text(nota, MARGEN, y + 3)
+      y += nota.length * 4 + 8
+    } else {
+      y += 6
+    }
   }
 
   // 3. Lo que recibe
@@ -139,7 +143,7 @@ export function armarPdfLiquidacion(l: LiquidacionGuardada, nombreCaja: string):
   doc.setFontSize(9)
   doc.setTextColor(0)
   const constancia = doc.splitTextToSize(
-    `${nombre}${socio?.cedula ? `, con cédula ${socio.cedula},` : ""} deja la caja ${nombreCaja} el ${fecha(l.fecha)} y declara haber recibido ${moneda(l.neto)}: sus ahorros y el interés del ciclo, menos lo retenido para pagar sus créditos.`,
+    `${nombre}${socio?.cedula ? `, con cédula ${socio.cedula},` : ""} deja la caja ${nombreCaja} el ${fecha(l.fecha)} y declara haber recibido ${moneda(l.neto)}: ${queRecibe(l)}.`,
     ancho,
   )
   doc.text(constancia, MARGEN, y)
@@ -176,6 +180,27 @@ export function armarPdfLiquidacion(l: LiquidacionGuardada, nombreCaja: string):
 
 export function descargarLiquidacion(l: LiquidacionGuardada, nombreCaja: string) {
   armarPdfLiquidacion(l, nombreCaja).save(archivoLiquidacion(l))
+}
+
+/**
+ * Qué recibió, para la constancia (E9-T6): sus ahorros, el interés del ciclo si hubo, y
+ * "menos lo retenido" solo si se le retuvo algo para pagar sus créditos
+ */
+export function queRecibe(l: Pick<LiquidacionGuardada, "interes" | "deuda">): string {
+  const recibe = Number(l.interes) > 0 ? "sus ahorros y el interés del ciclo" : "sus ahorros"
+  return Number(l.deuda) > 0 ? `${recibe}, menos lo retenido para pagar sus créditos` : recibe
+}
+
+/** La nota bajo la tabla de créditos: cada frase solo si pasó (E9-T6) */
+export function notaCreditos(l: Pick<LiquidacionGuardada, "deuda" | "interes_condonado">): string {
+  return [
+    Number(l.deuda) > 0 ? "Con lo retenido sus créditos quedan pagados." : null,
+    Number(l.interes_condonado) > 0
+      ? "El interés de las cuotas que aún no vencían no se cobra."
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" ")
 }
 
 /** Suma en centavos, para no arrastrar decimales de coma flotante */
