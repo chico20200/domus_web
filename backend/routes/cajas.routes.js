@@ -27,8 +27,7 @@ function errorDescripcion(descripcion) {
   if (largo < MINIMO_DESCRIPCION) {
     return `Cuenta en al menos ${MINIMO_DESCRIPCION} caracteres para quién es la caja y qué hace`
   }
-  if (largo > LARGO_DESCRIPCION)
-    return `La descripción tiene hasta ${LARGO_DESCRIPCION} caracteres`
+  if (largo > LARGO_DESCRIPCION) return `La descripción tiene hasta ${LARGO_DESCRIPCION} caracteres`
   return ""
 }
 

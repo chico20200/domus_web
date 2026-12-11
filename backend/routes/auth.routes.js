@@ -127,8 +127,8 @@ router.post("/login", async (req, res) => {
   })
 
   if (error) {
-    // Supabase solo dice "sin confirmar" cuando la contraseña es correcta, así que
-    // distinguirlo no revela qué correos existen
+    // Supabase solo dice "sin confirmar" cuando la contraseña es correcta. Desde E9-T5
+    // (C-01, opción A) el acceso dice igual si un correo tiene cuenta; esto no agrega nada
     if (error.code === "email_not_confirmed") {
       return res.status(403).json({
         error:
@@ -180,8 +180,9 @@ router.post("/login", async (req, res) => {
 })
 
 // POST /api/auth/resend-confirmation
-// Reenvía el enlace de activación de una cuenta sin confirmar. Lo ofrece el login cuando la
-// contraseña es correcta pero el correo no está confirmado (desde bea785a, solo entonces).
+// Reenvía el enlace de activación de una cuenta sin confirmar. Lo ofrecen dos pantallas
+// (`ReenviarConfirmacion`): el login, solo cuando la contraseña es correcta y el correo no
+// está confirmado, y el registro, después de crear la cuenta.
 // Desde E9-T5 (C-01, opción A) dice en qué estado está el correo: sin cuenta (404), ya
 // confirmado (409, sin llamar a Supabase, que no enviaría nada) o pendiente (se envía).
 // Si la consulta del estado falla, se intenta el envío y se responde sin afirmar que salió.
