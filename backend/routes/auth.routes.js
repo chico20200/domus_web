@@ -14,6 +14,31 @@ const CORREO_REGISTRADO = "Ya existe una cuenta con este correo"
 const LIMITE_INTENTOS = "Demasiados intentos seguidos. Espera un minuto y vuelve a intentarlo."
 const LIMITE_CORREOS =
   "Se enviaron demasiados correos seguidos. Espera un minuto y vuelve a intentarlo."
+const CORREO_FALLO = "No pudimos enviarte el correo. Intenta de nuevo en unos minutos"
+const CORREO_REVISAR = "No pudimos enviarte el correo. Revisa el correo y vuelve a intentarlo"
+const SIN_CUENTA = {
+  error: "No hay ninguna cuenta con este correo",
+  campo: "email",
+  codigo: "correo_sin_cuenta",
+}
+
+/** El límite de envíos de Supabase (un correo por minuto por dirección, y un tope por hora) */
+const esLimite = (error) => error.code === "over_email_send_rate_limit" || error.status === 429
+/** El servidor de correo (SMTP) rechazó el envío */
+const esFalloSmtp = (error) => /sending .*email/i.test(error.message ?? "")
+
+/**
+ * En qué estado está la cuenta de un correo: "sin_cuenta", "pendiente" o "confirmada"
+ * (036, E9-T5). Si la consulta falla devuelve null y cada ruta sigue sin saberlo, como antes.
+ */
+async function estadoCorreo(email) {
+  const { data, error } = await supabaseAdmin.rpc("estado_correo", { p_correo: email })
+  if (error || typeof data !== "string") {
+    if (error) console.error("estado_correo:", error.code, error.message)
+    return null
+  }
+  return data
+}
 
 // POST /api/auth/register
 router.post("/register", async (req, res) => {
@@ -46,7 +71,7 @@ router.post("/register", async (req, res) => {
   })
 
   if (error) {
-    if (error.code === "over_email_send_rate_limit") {
+    if (esLimite(error)) {
       return res.status(429).json({ error: LIMITE_CORREOS })
     }
     if (error.code === "weak_password") {
@@ -56,7 +81,7 @@ router.post("/register", async (req, res) => {
       return res.status(400).json({ error: "Revisa el correo", campo: "email" })
     }
     // El servidor de correo (SMTP) rechazó el envío: Supabase deshace la cuenta
-    if (/sending .*email/i.test(error.message ?? "")) {
+    if (esFalloSmtp(error)) {
       return res.status(503).json({ error: CORREO_NO_ENVIADO })
     }
     if (error.code === "user_already_exists" || error.code === "email_exists") {
@@ -64,7 +89,11 @@ router.post("/register", async (req, res) => {
         .status(409)
         .json({ error: CORREO_REGISTRADO, campo: "email", codigo: "correo_registrado" })
     }
-    return res.status(400).json({ error: error.message })
+    // Lo que Supabase dice en inglés queda en el registro del servidor (E9-T5, O-03)
+    console.error("register:", error.code ?? error.status, error.message)
+    return res
+      .status(400)
+      .json({ error: "No pudimos crear la cuenta. Revisa los datos y vuelve a intentarlo" })
   }
 
   // Si el correo ya tiene una cuenta confirmada, Supabase responde como si la creara pero
@@ -114,22 +143,18 @@ router.post("/login", async (req, res) => {
       p_correo: email,
     })
     if (!errorExiste && existe === false) {
-      return res
-        .status(401)
-        .json({
-          error: "No hay ninguna cuenta con este correo",
-          campo: "email",
-          codigo: "correo_sin_cuenta",
-        })
+      return res.status(401).json({
+        error: "No hay ninguna cuenta con este correo",
+        campo: "email",
+        codigo: "correo_sin_cuenta",
+      })
     }
     if (!errorExiste && existe === true) {
-      return res
-        .status(401)
-        .json({
-          error: "La contraseña no es correcta",
-          campo: "password",
-          codigo: "contrasena_incorrecta",
-        })
+      return res.status(401).json({
+        error: "La contraseña no es correcta",
+        campo: "password",
+        codigo: "contrasena_incorrecta",
+      })
     }
     return res.status(401).json({ error: "El correo o la contraseña no son correctos" })
   }
@@ -140,7 +165,10 @@ router.post("/login", async (req, res) => {
   try {
     bloqueo = await leerBloqueo(data.user.id)
   } catch (err) {
-    return res.status(500).json({ error: err.message })
+    console.error("login, leer el bloqueo:", err.message)
+    return res
+      .status(500)
+      .json({ error: "No pudimos iniciar tu sesión. Intenta de nuevo en unos minutos" })
   }
   if (bloqueo) return responderBloqueada(res, bloqueo)
 
@@ -152,15 +180,25 @@ router.post("/login", async (req, res) => {
 })
 
 // POST /api/auth/resend-confirmation
-// Reenvía el correo de confirmación si el usuario no lo recibió.
-// Desde la Etapa 8 (T10) el login lo ofrece también cuando la contraseña falla, con el
-// correo que se escribió: la respuesta es la misma exista o no una cuenta sin confirmar
-// con ese correo, para no revelar cuáles existen. Solo el límite de envíos se dice.
+// Reenvía el enlace de activación de una cuenta sin confirmar. Lo ofrece el login cuando la
+// contraseña es correcta pero el correo no está confirmado (desde bea785a, solo entonces).
+// Desde E9-T5 (C-01, opción A) dice en qué estado está el correo: sin cuenta (404), ya
+// confirmado (409, sin llamar a Supabase, que no enviaría nada) o pendiente (se envía).
+// Si la consulta del estado falla, se intenta el envío y se responde sin afirmar que salió.
 router.post("/resend-confirmation", async (req, res) => {
-  const { email } = req.body
+  const { email } = req.body ?? {}
 
-  if (!email) {
+  if (!email || typeof email !== "string") {
     return res.status(400).json({ error: "Escribe tu correo" })
+  }
+
+  const estado = await estadoCorreo(email)
+  if (estado === "sin_cuenta") return res.status(404).json(SIN_CUENTA)
+  if (estado === "confirmada") {
+    return res.status(409).json({
+      error: "Este correo ya está confirmado. Inicia sesión",
+      codigo: "correo_confirmado",
+    })
   }
 
   const { error } = await supabaseAuth.auth.resend({
@@ -170,33 +208,47 @@ router.post("/resend-confirmation", async (req, res) => {
   })
 
   if (error) {
-    if (error.code === "over_email_send_rate_limit" || error.status === 429) {
-      return res.status(429).json({ error: LIMITE_CORREOS })
-    }
-    // Cuenta ya confirmada, correo mal escrito u otro: queda en el registro del servidor
+    if (esLimite(error)) return res.status(429).json({ error: LIMITE_CORREOS })
     console.error("resend-confirmation:", error.code ?? error.status, error.message)
+    if (estado === "pendiente") {
+      if (esFalloSmtp(error)) return res.status(503).json({ error: CORREO_FALLO })
+      return res.status(400).json({ error: CORREO_REVISAR })
+    }
   }
 
-  return res.json({ message: "Si hay una cuenta sin confirmar con ese correo, se envió el enlace" })
+  if (estado === "pendiente") return res.json({ message: "Te enviamos otro enlace", enviado: true })
+  // Sin saber el estado no se afirma que el correo salió
+  return res.json({
+    message: "Si hay una cuenta sin confirmar con ese correo, se envió el enlace",
+    enviado: false,
+  })
 })
 
 // POST /api/auth/forgot-password
-// Envía el correo de recuperación de contraseña
+// Envía el correo para cambiar la contraseña. Desde E9-T5 (C-01, opción A) dice si el
+// correo no tiene cuenta (404), como el registro y el login; antes respondía "enviado" y
+// Supabase no enviaba nada. Si la consulta del estado falla, se intenta el envío igual.
+// Los errores de Supabase se dicen en español; su texto queda en el registro del servidor.
 router.post("/forgot-password", async (req, res) => {
-  const { email } = req.body
+  const { email } = req.body ?? {}
 
-  if (!email) {
+  if (!email || typeof email !== "string") {
     return res.status(400).json({ error: "Escribe tu correo" })
   }
 
+  const estado = await estadoCorreo(email)
+  if (estado === "sin_cuenta") return res.status(404).json(SIN_CUENTA)
+
   const { error } = await supabaseAuth.auth.resetPasswordForEmail(email, {
+    // El enlace del correo lleva a /reset-password con el token_hash (Etapa 8, T12)
     redirectTo: `${process.env.FRONTEND_URL}/reset-password`,
-    // ↑ Supabase redirige aquí después de que el usuario haga clic en el correo.
-    // Tu frontend en esa ruta debe leer el token de la URL y llamar al siguiente endpoint.
   })
 
   if (error) {
-    return res.status(400).json({ error: error.message })
+    if (esLimite(error)) return res.status(429).json({ error: LIMITE_CORREOS })
+    console.error("forgot-password:", error.code ?? error.status, error.message)
+    if (esFalloSmtp(error)) return res.status(503).json({ error: CORREO_FALLO })
+    return res.status(400).json({ error: CORREO_REVISAR })
   }
 
   return res.json({ message: "Correo de recuperación enviado" })
@@ -223,14 +275,27 @@ router.post("/update-password", verifyToken, async (req, res) => {
   })
 
   if (sessionError) {
-    return res.status(401).json({ error: sessionError.message })
+    console.error(
+      "update-password:",
+      sessionError.code ?? sessionError.status,
+      sessionError.message,
+    )
+    return res.status(401).json({ error: "Tu sesión expiró. Vuelve a iniciar sesión" })
   }
 
   // Ahora sí actualizar la contraseña
   const { error } = await userSupabase.auth.updateUser({ password })
 
   if (error) {
-    return res.status(400).json({ error: error.message })
+    if (error.code === "same_password") {
+      return res.status(400).json({
+        error: "La nueva contraseña tiene que ser distinta de la actual",
+        campo: "password",
+      })
+    }
+    // Lo que Supabase dice en inglés queda en el registro del servidor (E9-T5, O-03)
+    console.error("update-password:", error.code ?? error.status, error.message)
+    return res.status(400).json({ error: "No se pudo cambiar la contraseña. Vuelve a intentarlo" })
   }
 
   return res.json({ message: "Contraseña actualizada correctamente" })

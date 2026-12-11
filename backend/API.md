@@ -76,6 +76,7 @@ Con el token de la persona y la clave pública se puede hablar directo con Supab
 - Créditos: monto mayor a 0, tasa anual de 0,01 % a 100 %, plazo de 1 a 120 meses. La base calcula el total, la cuota y el saldo, y la solicitud nace `pendiente`. Cambios de estado permitidos: `pendiente → activo` (al aprobar, con fechas), `activo ↔ vencido` y, desde la `033`, `pendiente → rechazado` (solo con `rechazar_solicitud_credito`, con motivo). `pagado` lo pone el último pago. `rechazado` es final: no cambia de estado ni recibe pagos.
 - Cuentas: nacen activas y en 0. Solo se cierran con saldo 0.
 - Perfil: nombres y apellidos por separado, cada uno de 3 a 60 letras (`027`; el nombre completo lo arma la base y no se escribe). Desde la `035` (E9-T4), el teléfono con la regla y el mensaje de la ficha (celular de 10 dígitos que empieza en `09` o fijo de 9 con el código de provincia (`02`–`07`); vacío está permitido); se revisa solo si cambia. La foto la pone `poner_foto_perfil` (`012`).
+- Cuentas: `existe_cuenta` (`030`) y `estado_correo` (`036`, E9-T5: `'sin_cuenta'`, `'pendiente'` o `'confirmada'`) leen `auth.users` para las pantallas de acceso. Son `security definer` y solo las ejecuta la clave de servicio: con la clave pública o un token de usuario responden 42501.
 - Cajas: desde la `029`, descripción de 20 a 300 caracteres, sin espacios de más. Desde la `034`, el nombre de 3 a 80 caracteres con letras (con tildes y ñ), números del 0 al 9, espacios, punto, guion, apóstrofo, `º`, `°` y `&`, y al menos 3 letras o números ("---" o "º°&" no pasan; "123" sí). Se quitan los espacios de los extremos, se juntan los repetidos y las tildes se guardan compuestas (NFC); los mensajes son los mismos del formulario y del backend. Cada dato se revisa al crear la caja o al cambiarlo: una caja antigua con un nombre o una descripción que no cumplen se edita sin tocarlos.
 
 Una regla incumplida responde `400` con el mismo mensaje del formulario. El backend revisa antes lo que la base no ve, como los tres decimales (una columna `numeric(12,2)` los redondea sin avisar) o un plazo con decimales.
@@ -156,13 +157,14 @@ Las pruebas `backend/pruebas/aislamiento.sql` y `backend/pruebas/validacion.sql`
 
 ### POST /api/auth/register
 
-Crea un usuario nuevo en Supabase Auth. Con "Confirm email" activado en Supabase, la cuenta no entra hasta abrir el enlace del correo, que vuelve a `${FRONTEND_URL}/login`. Si el correo ya tenía cuenta, la respuesta es la misma (no se revela qué correos están registrados).
+Crea un usuario nuevo en Supabase Auth. Con "Confirm email" activado en Supabase, la cuenta no entra hasta abrir el enlace del correo, que vuelve a `${FRONTEND_URL}/login`. Si el correo ya tiene una cuenta confirmada responde 409 (desde el 3 dic, por decisión del usuario; ver abajo).
 
 - Auth: No
 - Body: `{ email, password, nombres, apellidos }`. La contraseña: al menos 8 caracteres, con letras y números (`utils/contrasena.js`). Nombres y apellidos (Etapa 8, T1): obligatorios, solo letras, espacios, apóstrofo y guion, de 3 a 60 caracteres cada uno (`utils/nombres.js`); van en los metadatos de `signUp` y `handle_new_user` los copia al perfil (migración `027`)
 - 201: `{ message, confirmacion_pendiente, user: { id, email } }`; `confirmacion_pendiente` es `true` cuando no se abrió sesión y hay que confirmar el correo
 - 429: `{ error }` si Supabase limita el envío de correos
-- 400: `{ error, campo? }` si faltan campos, los nombres o apellidos no cumplen la regla (`campo: "nombres"` o `"apellidos"`), la contraseña no cumple la política (`campo: "password"`) o Supabase rechaza el registro
+- 503: `{ error }` si el servidor de correo no pudo enviar el enlace (Supabase deshace la cuenta)
+- 400: `{ error, campo? }` si faltan campos, los nombres o apellidos no cumplen la regla (`campo: "nombres"` o `"apellidos"`), la contraseña no cumple la política (`campo: "password"`) o Supabase rechaza el registro por otra causa: entonces el mensaje es general y en español ("No pudimos crear la cuenta…"), y el texto de Supabase queda en el registro del servidor (E9-T5)
 - 409: `{ error: 'Ya existe una cuenta con este correo', campo: 'email', codigo: 'correo_registrado' }` si el correo ya tiene una cuenta confirmada (Supabase no envía nada en ese caso). Con una cuenta sin confirmar responde 201 y llega otro enlace.
 
 ### POST /api/auth/login
@@ -179,13 +181,16 @@ Inicia sesión y devuelve el JWT de sesión.
 
 ### POST /api/auth/resend-confirmation
 
-Reenvía el correo de confirmación de registro (el enlace vuelve a `${FRONTEND_URL}/login`).
+Reenvía el correo de confirmación de registro (el enlace vuelve a `${FRONTEND_URL}/login`). Desde E9-T5 (C-01, opción A) dice en qué estado está el correo, con la función `estado_correo` (migración `036`, solo con la clave de servicio).
 
 - Auth: No
 - Body: `{ email }`
-- 200: `{ message }` siempre que no se pase el límite, exista o no una cuenta sin confirmar con ese correo (no revela qué correos tienen cuenta; Etapa 8, T10)
-- 400: `{ error }` sin correo
+- 200: `{ message: 'Te enviamos otro enlace', enviado: true }` si la cuenta está sin confirmar y el enlace salió. Si la consulta del estado falla, se intenta el envío y responde `{ message, enviado: false }`, sin afirmar que salió
+- 400: `{ error }` sin correo, o "No pudimos enviarte el correo. Revisa el correo y vuelve a intentarlo" si Supabase rechaza el envío por otra causa
+- 404: `{ error: 'No hay ninguna cuenta con este correo', campo: 'email', codigo: 'correo_sin_cuenta' }`
+- 409: `{ error: 'Este correo ya está confirmado. Inicia sesión', codigo: 'correo_confirmado' }`, sin llamar a Supabase
 - 429: `{ error }` si se pidieron demasiados correos seguidos
+- 503: `{ error }` si el servidor de correo no pudo enviarlo
 
 ### POST /api/auth/confirm
 
@@ -210,12 +215,15 @@ Pone una contraseña nueva con el `token_hash` del correo de recuperación (Etap
 
 ### POST /api/auth/forgot-password
 
-Envía correo de recuperación de contraseña (redirige a `${FRONTEND_URL}/reset-password`).
+Envía el correo para cambiar la contraseña (el enlace lleva a `${FRONTEND_URL}/reset-password`). Desde E9-T5 (C-01, opción A) dice si el correo no tiene cuenta, con `estado_correo` (migración `036`); si esa consulta falla, se intenta el envío igual. Nunca devuelve el texto de Supabase: queda en el registro del servidor.
 
 - Auth: No
 - Body: `{ email }`
-- 200: `{ message }`
-- 400: `{ error }`
+- 200: `{ message: 'Correo de recuperación enviado' }`
+- 400: `{ error }` sin correo, o "No pudimos enviarte el correo. Revisa el correo y vuelve a intentarlo" si Supabase lo rechaza por otra causa
+- 404: `{ error: 'No hay ninguna cuenta con este correo', campo: 'email', codigo: 'correo_sin_cuenta' }`; no se envía nada
+- 429: `{ error }` si se pidieron demasiados correos seguidos
+- 503: `{ error: 'No pudimos enviarte el correo. Intenta de nuevo en unos minutos' }` si el servidor de correo falló
 
 ### POST /api/auth/update-password
 
@@ -224,8 +232,8 @@ Actualiza la contraseña del usuario autenticado (requiere token, incluyendo el 
 - Auth: Sí (Bearer token)
 - Body: `{ password }` (al menos 8 caracteres, con letras y números)
 - 200: `{ message }`
-- 400: `{ error, campo? }` si la contraseña no cumple la política (`campo: "password"`) o Supabase rechaza el cambio
-- 401: `{ error }` si la sesión no pudo establecerse
+- 400: `{ error, campo? }` si la contraseña no cumple la política o es igual a la actual (`campo: "password"`), o "No se pudo cambiar la contraseña. Vuelve a intentarlo" si Supabase rechaza el cambio por otra causa (su texto queda en el registro del servidor, E9-T5)
+- 401: `{ error: 'Tu sesión expiró. Vuelve a iniciar sesión' }` si la sesión no pudo establecerse
 
 ### POST /api/auth/change-password
 
