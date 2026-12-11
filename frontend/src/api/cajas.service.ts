@@ -1,6 +1,7 @@
 // src/api/cajas.service.ts
 import { apiClient } from "./api.client"
 import type {
+  Caja,
   GetMisCajasResponse,
   CreateCajaRequest,
   CreateCajaResponse,
@@ -16,6 +17,17 @@ export const cajasService = {
 
   async crear(data: CreateCajaRequest): Promise<CreateCajaResponse> {
     return apiClient.post<CreateCajaResponse>("/cajas", data)
+  },
+
+  /**
+   * Cambia el nombre, la descripción o los dos (E9-T9): solo el coordinador. Se envía solo
+   * lo que cambió; el backend y la base revisan cada dato con las reglas del asistente
+   */
+  actualizar(
+    cajaId: string,
+    datos: { nombre?: string; descripcion?: string },
+  ): Promise<{ message: string; caja: Caja }> {
+    return apiClient.put<{ message: string; caja: Caja }>(`/cajas/${cajaId}`, datos)
   },
 
   /** Entra a una caja con un código de invitación; el código fija el rol */

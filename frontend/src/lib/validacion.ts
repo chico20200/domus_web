@@ -136,6 +136,29 @@ export function limpiarNombreCaja(valor: string) {
   return valor.normalize("NFC").trim().replace(/\s+/g, " ")
 }
 
+/** Largos de la descripción de la caja: los mismos del backend y de la base (029) */
+export const MINIMO_DESCRIPCION_CAJA = 20
+export const LARGO_DESCRIPCION_CAJA = 300
+
+/** La descripción como la guarda la base: forma compuesta y sin espacios de más */
+export function limpiarDescripcionCaja(valor: string) {
+  return valor.normalize("NFC").trim().replace(/\s+/g, " ")
+}
+
+/** Descripción de la caja (029): de 20 a 300 caracteres. Mismos mensajes que el backend */
+export function validarDescripcionCaja(valor: string): string {
+  const d = limpiarDescripcionCaja(valor)
+  if (!d) return "Cuenta en una frase para quién es la caja y qué hace"
+  const largo = [...d].length
+  if (largo < MINIMO_DESCRIPCION_CAJA) {
+    return `Cuenta en al menos ${MINIMO_DESCRIPCION_CAJA} caracteres para quién es la caja y qué hace`
+  }
+  if (largo > LARGO_DESCRIPCION_CAJA) {
+    return `La descripción tiene hasta ${LARGO_DESCRIPCION_CAJA} caracteres`
+  }
+  return ""
+}
+
 /** Teléfono del perfil (HU016): opcional, y si se escribe, exactamente 10 dígitos */
 export function validarTelefonoPerfil(valor: string): string {
   const t = soloDigitos(valor)

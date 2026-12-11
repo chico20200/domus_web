@@ -14,6 +14,7 @@ import type { TextoAyuda } from "../components/InfoTip"
 
 export type ConceptoAyuda =
   | "crearCaja"
+  | "datosCaja"
   | "cicloCaja"
   | "codigoInvitacion"
   | "crearSocio"
@@ -34,7 +35,14 @@ export const AYUDA: Record<ConceptoAyuda, TextoAyuda> = {
     que: "Una caja en DOMUS representa una organización real: la caja de ahorro de un barrio, una asociación o un grupo de familias. Sus datos quedan separados de los de cualquier otra caja.",
     pasa: "La caja se crea con su periodo y tú quedas como su coordinador: configuras la caja, invitas a los demás miembros y decides el rol de cada uno.",
     necesitas:
-      "El nombre de la organización, una frase de al menos 20 caracteres sobre para quién es y qué hace, su fecha de fundación y cada cuánto hace el corte de cuentas.",
+      "El nombre de la organización, una frase de al menos 20 caracteres sobre para quién es y qué hace, su fecha de fundación y cada cuánto hace el corte de cuentas. El nombre y la descripción se pueden corregir después en Configuración.",
+  },
+  datosCaja: {
+    titulo: "Nombre y descripción de la caja",
+    que: "Cómo se llama la caja y una frase sobre para quién es y qué hace. Todos sus miembros los ven al elegirla en Mis cajas.",
+    pasa: "El nombre nuevo se ve enseguida en todas las pantallas. Para eliminar la caja se escribe el nombre que tenga en ese momento.",
+    necesitas:
+      "Ser coordinador de una caja activa. El nombre tiene de 3 a 80 caracteres (letras, números, espacios, punto, guion, apóstrofo, º, ° y &) y la descripción, de 20 a 300.",
   },
   cicloCaja: {
     titulo: "Ciclo de la caja",

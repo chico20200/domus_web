@@ -327,7 +327,7 @@ Devuelve el detalle de la caja, el rol del usuario y un resumen de indicadores (
 
 ### PUT /api/cajas/:cajaId
 
-Edita el nombre, la descripción o los dos. Cada dato se revisa solo si se envía: una caja con un nombre o una descripción antiguos que no cumplen la regla puede cambiar el otro sin tocarlos.
+Edita el nombre, la descripción o los dos. Lo usa Configuración → "Editar nombre y descripción" (E9-T9), que solo ve el coordinador de una caja activa y envía solo lo que cambió. Cada dato se revisa solo si se envía: una caja con un nombre o una descripción antiguos que no cumplen la regla puede cambiar el otro sin tocarlos.
 
 - Rol mínimo: `coordinador`
 - Body (al menos uno): `{ nombre?, descripcion? }`. `nombre` con la regla de `POST /cajas` (un nombre vacío se rechaza, no se ignora); `descripcion` de 20 a 300 caracteres. Los dos se limpian como en `POST /cajas`

@@ -5,7 +5,8 @@
 -- los mismos casos y mensajes que pruebas/nombre_caja.js (formulario y backend). Después,
 -- con el token de un coordinador, cambia el nombre directo en la tabla, comprueba que una
 -- caja con un nombre o una descripción antiguos se edita sin tocarlos, que en una caja
--- bloqueada no se cambia nada y que la confirmación de eliminar funciona con º, ° y &.
+-- bloqueada o eliminada no se cambia nada (E9-T9) y que la confirmación de eliminar
+-- funciona con º, ° y &.
 -- Necesita la 034 aplicada (o pegada antes, dentro de la misma transacción).
 --
 -- NO DEJA RASTRO: todo va en una transacción que termina con un error a propósito.
@@ -153,6 +154,14 @@ begin
   perform set_config('role', 'postgres', true);
   select estado::text into t from public.cajas where id = caja;
   perform pg_temp.anotar('Eliminar: con º, ° y & el nombre exacto confirma', e = 'sin error' and t = 'eliminada', e || ', ' || t);
+
+  -- 7. Caja eliminada: tampoco cambia (E9-T9)
+  select descripcion into guardado from public.cajas where id = caja;
+  perform pg_temp.como(coord);
+  e := pg_temp.error_de(format('update public.cajas set descripcion = %L where id = %L', 'Caja de ahorro del barrio Oeste', caja));
+  perform set_config('role', 'postgres', true);
+  select descripcion into t from public.cajas where id = caja;
+  perform pg_temp.anotar('Caja eliminada: la descripción no cambia', t = guardado, e || ', ' || t);
 end
 $casos$;
 
