@@ -59,7 +59,7 @@ begin
     (tes, 'tes.liq@prueba.domus', 'authenticated', 'authenticated'),
     (usu_ana, 'ana.liq@prueba.domus', 'authenticated', 'authenticated');
   perform pg_temp.como(coord);
-  caja := (public.crear_caja('Caja de salidas', 'Prueba', '2024-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  caja := (public.crear_caja('Caja de salidas', 'Caja creada para una prueba automática', '2024-01-01', 1, 12, 'prueba')->>'id')::uuid;
 
   perform set_config('role', 'postgres', true);
   insert into public.miembros_caja (caja_id, user_id, rol, activo) values

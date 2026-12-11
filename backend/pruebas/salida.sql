@@ -45,7 +45,7 @@ begin
   insert into auth.users (id, email, aud, role) values
     (coord, 'coord.salida@prueba.domus', 'authenticated', 'authenticated');
   perform pg_temp.como(coord);
-  caja := (public.crear_caja('Caja de salidas', 'Prueba', '2024-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  caja := (public.crear_caja('Caja de salidas', 'Caja creada para una prueba automática', '2024-01-01', 1, 12, 'prueba')->>'id')::uuid;
   perform set_config('role', 'postgres', true);
   insert into public.socios (caja_id, cedula, nombre, apellido, fecha_ingreso) values
     (caja, '0102030400', 'Ana', 'Pérez', '2024-01-01') returning id into ana;

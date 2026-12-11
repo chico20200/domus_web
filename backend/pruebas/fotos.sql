@@ -54,9 +54,9 @@ begin
   perform pg_temp.anotar('Una cuenta nueva nace sin foto', t = 'null', t);
 
   perform pg_temp.como(coord);
-  caja := (public.crear_caja('Caja de fotos', 'Prueba', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  caja := (public.crear_caja('Caja de fotos', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
   perform pg_temp.como(otro);
-  otra_caja := (public.crear_caja('Otra caja de fotos', 'Prueba', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  otra_caja := (public.crear_caja('Otra caja de fotos', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
 
   perform set_config('role', 'postgres', true);
   insert into public.miembros_caja (caja_id, user_id, rol, activo) values (caja, teso, 'tesorero', true);

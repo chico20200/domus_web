@@ -52,7 +52,7 @@ begin
     (coord, 'coord.adelanto@prueba.domus', 'authenticated', 'authenticated'),
     (socio_u, 'socio.adelanto@prueba.domus', 'authenticated', 'authenticated');
   perform pg_temp.como(coord);
-  caja := (public.crear_caja('Caja de adelantos', 'Prueba', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  caja := (public.crear_caja('Caja de adelantos', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
   insert into public.socios (caja_id, cedula, nombre, apellido) values (caja, '1710034065', 'Ana', 'Uno') returning id into s1;
   insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses)
   values (caja, s1, 600, 12, 6) returning id into credito;

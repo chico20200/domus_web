@@ -253,9 +253,9 @@ begin
   perform pg_temp.anotar('Las tablas de administración no se leen con la clave pública', n = 0, n::text);
 
   -- 6. Límite de tres cajas creadas por cuenta
-  perform public.crear_caja('A2', 'd', '2025-01-01', 1, 12, 'prueba');
-  perform public.crear_caja('A3', 'd', '2025-01-01', 1, 12, 'prueba');
-  e := pg_temp.error_de('select public.crear_caja(''A4'', ''d'', ''2025-01-01'', 1, 12, ''prueba'')');
+  perform public.crear_caja('Caja A2', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba');
+  perform public.crear_caja('Caja A3', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba');
+  e := pg_temp.error_de('select public.crear_caja(''Caja A4'', ''Caja creada para una prueba automática'', ''2025-01-01'', 1, 12, ''prueba'')');
   perform pg_temp.anotar('Una cuenta no crea una cuarta caja', e = 'DM409', e);
 
   -- 7. Etapa 7: salida, liquidaciones y eliminar la caja, siempre dentro de la propia caja

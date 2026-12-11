@@ -78,7 +78,7 @@ begin
     coalesce((select nombre from public.profiles where id = 'd0000000-0000-4000-8000-00000000000b'), 'sin perfil'));
 
   perform pg_temp.como(tes);
-  v := public.crear_caja('Caja de validación', 'Prueba de reglas', '2025-01-01', 1, 12, 'prueba');
+  v := public.crear_caja('Caja de validación', 'Caja creada para probar las reglas', '2025-01-01', 1, 12, 'prueba');
   caja := (v->>'id')::uuid;
   insert into public.socios (caja_id, cedula, nombre, apellido)
   values (caja, '1710034065', 'Sofía', 'Andrade') returning id into ficha;
@@ -251,7 +251,7 @@ begin
   perform pg_temp.anotar('Número: el siguiente de la caja aunque se pida otro', n::text = t, n || ' (esperado ' || t || ')');
   e := pg_temp.error_de(format('update public.creditos set numero = 7 where id = %L', i.credito));
   perform pg_temp.anotar('Número: no se cambia después', e = '42501', e);
-  t := public.crear_caja('Otra caja de validación', 'Prueba', '2025-01-01', 1, 12, 'prueba')->>'id';
+  t := public.crear_caja('Otra caja de validación', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba')->>'id';
   insert into public.socios (caja_id, cedula, nombre, apellido)
   values (t::uuid, '1104680135', 'Pedro', 'Loja') returning id into e;
   insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses)

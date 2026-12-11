@@ -51,9 +51,9 @@ begin
     (socio_u, 'socio.fondos@prueba.domus', 'authenticated', 'authenticated'),
     (otro, 'otro.fondos@prueba.domus', 'authenticated', 'authenticated');
   perform pg_temp.como(coord);
-  caja := (public.crear_caja('Caja de fondos', 'Prueba', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  caja := (public.crear_caja('Caja de fondos', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
   perform pg_temp.como(otro);
-  caja2 := (public.crear_caja('Otra caja de fondos', 'Prueba', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  caja2 := (public.crear_caja('Otra caja de fondos', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
   perform set_config('role', 'postgres', true);
   insert into public.miembros_caja (caja_id, user_id, rol, activo) values
     (caja, tes, 'tesorero', true), (caja, socio_u, 'socio', true);

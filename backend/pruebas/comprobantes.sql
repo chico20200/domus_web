@@ -49,7 +49,7 @@ begin
     (coord, 'coord.comprobante@prueba.domus', 'authenticated', 'authenticated'),
     (socio_u, 'socio.comprobante@prueba.domus', 'authenticated', 'authenticated');
   perform pg_temp.como(coord);
-  caja := (public.crear_caja('Caja de comprobantes', 'Prueba', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  caja := (public.crear_caja('Caja de comprobantes', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
   insert into public.socios (caja_id, cedula, nombre, apellido) values (caja, '1710034065', 'Ana', 'Uno') returning id into s1;
   insert into public.socios (caja_id, cedula, nombre, apellido) values (caja, '1104680135', 'Beto', 'Dos') returning id into s2;
   insert into public.cuentas_ahorro (caja_id, socio_id, numero_cuenta) values (caja, s1, 'CA-COMP-1') returning id into cuenta;

@@ -74,11 +74,11 @@ begin
     (ajeno, 'ajeno.storage@prueba.domus', 'authenticated', 'authenticated');
 
   perform pg_temp.como(coord);
-  a := (public.crear_caja('Caja A de storage', 'Prueba', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  a := (public.crear_caja('Caja A de storage', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
   insert into public.socios (caja_id, cedula, nombre, apellido) values (a, '1710034065', 'Socia', 'Vinculada') returning id into s1;
   insert into public.socios (caja_id, cedula, nombre, apellido) values (a, '1104680135', 'Otro', 'Socio') returning id into s2;
   perform pg_temp.como(ajeno);
-  b := (public.crear_caja('Caja B de storage', 'Prueba', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  b := (public.crear_caja('Caja B de storage', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba')->>'id')::uuid;
   insert into public.socios (caja_id, cedula, nombre, apellido) values (b, '1710034065', 'Dora', 'Otra') returning id into sb;
 
   perform set_config('role', 'postgres', true);
