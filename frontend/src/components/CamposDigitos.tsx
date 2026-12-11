@@ -6,7 +6,7 @@ import { filtrarDigitos } from "../lib/validacion"
  * Cédula y teléfono (Etapa 8, T3; revisión del 50 %). Los mismos controles en el perfil y
  * en la ficha del socio al crearla, editarla o reactivarla: solo dejan teclear dígitos
  * (lo pegado con espacios o guiones queda limpio) y hasta 10. Quien envía aplica la regla
- * completa con `validarCedula`, `validarTelefono` o `validarTelefonoPerfil`.
+ * completa con `validarCedula` o `validarTelefono` (el mismo en el perfil y en la ficha).
  */
 
 interface CampoDigitosProps {

@@ -40,9 +40,10 @@ export function validarCedula(valor: string): string {
 }
 
 /**
- * Teléfono opcional de la ficha: celular de 10 dígitos (09…) o fijo de 9 con el código de
- * provincia (02…07). Desde la migración 028 ya no se acepta la forma con +593: el campo
- * admite solo dígitos, hasta 10.
+ * Teléfono opcional de la ficha y del perfil: celular de 10 dígitos (09…) o fijo de 9 con
+ * el código de provincia (02…07). Desde la migración 028 ya no se acepta la forma con
+ * +593: el campo admite solo dígitos, hasta 10. Desde E9-T4 el perfil usa la misma regla
+ * (C-07): la validan también el backend (errorTelefono) y la base (028 y 035).
  */
 export function validarTelefono(valor: string): string {
   const t = soloDigitos(valor)
@@ -157,13 +158,6 @@ export function validarDescripcionCaja(valor: string): string {
     return `La descripción tiene hasta ${LARGO_DESCRIPCION_CAJA} caracteres`
   }
   return ""
-}
-
-/** Teléfono del perfil (HU016): opcional, y si se escribe, exactamente 10 dígitos */
-export function validarTelefonoPerfil(valor: string): string {
-  const t = soloDigitos(valor)
-  if (!t) return ""
-  return /^\d{10}$/.test(t) ? "" : "El teléfono tiene exactamente 10 dígitos"
 }
 
 /**

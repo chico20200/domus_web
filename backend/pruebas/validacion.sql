@@ -1,4 +1,5 @@
--- Prueba de las reglas de los datos en la base (Etapa 6, T8; migración 005).
+-- Prueba de las reglas de los datos en la base (Etapa 6, T8; migración 005; teléfono del
+-- perfil desde la 035, E9-T4).
 --
 -- QUÉ HACE: crea dentro de una transacción una caja con su tesorero, y se hace pasar por
 -- él para escribir directo en las tablas, como podría hacerlo alguien con su token y la
@@ -47,6 +48,15 @@ begin
   return 'sin error';
 exception when others then
   return sqlstate;
+end $$;
+
+-- Lo mismo con el mensaje: "DM400 el mensaje" (E9-T4)
+create function pg_temp.mensaje_de(p_sql text) returns text language plpgsql as $$
+begin
+  execute p_sql;
+  return 'sin error';
+exception when others then
+  return sqlstate || ' ' || sqlerrm;
 end $$;
 
 create function pg_temp.anotar(p_caso text, p_ok boolean, p_detalle text) returns void
@@ -241,6 +251,21 @@ begin
   perform pg_temp.anotar('Perfil: borrar los apellidos ya escritos: rechazado', e = 'DM400', e);
   e := pg_temp.error_de(format('update public.profiles set created_at = now() where id = %L', i.tes));
   perform pg_temp.anotar('Perfil: otras columnas no se editan', e = '42501', e);
+  -- Desde 035 (E9-T4): el teléfono del perfil con la regla y el mensaje de la ficha
+  e := pg_temp.mensaje_de(format('update public.profiles set telefono = ''022345678'' where id = %L', i.tes));
+  t := (select telefono from public.profiles where id = i.tes);
+  perform pg_temp.anotar('Perfil con un fijo de 9 dígitos (02…): aceptado', e = 'sin error' and t = '022345678', e || ' → ' || coalesce(t, 'nada'));
+  e := pg_temp.mensaje_de(format('update public.profiles set telefono = ''0991234567'' where id = %L', i.tes));
+  perform pg_temp.anotar('Perfil con un celular 09 de 10 dígitos: aceptado', e = 'sin error', e);
+  e := pg_temp.mensaje_de(format('update public.profiles set telefono = ''1234567890'' where id = %L', i.tes));
+  perform pg_temp.anotar('Perfil con 10 dígitos que no empiezan en 0: rechazado con el mensaje de la ficha',
+    e = 'DM400 Usa un celular de 10 dígitos (09…) o un fijo de 9 con el código de provincia', e);
+  e := pg_temp.mensaje_de(format('update public.profiles set telefono = ''0812345678'' where id = %L', i.tes));
+  perform pg_temp.anotar('Perfil con 10 dígitos que empiezan en 08: rechazado con el mensaje de la ficha',
+    e = 'DM400 Usa un celular de 10 dígitos (09…) o un fijo de 9 con el código de provincia', e);
+  e := pg_temp.mensaje_de(format('update public.profiles set telefono = '''' where id = %L', i.tes));
+  t := (select telefono from public.profiles where id = i.tes);
+  perform pg_temp.anotar('Perfil: vaciar el teléfono sigue permitido', e = 'sin error' and t = '', e || ' → ' || coalesce(t, 'nada'));
 
   -- Número de crédito por caja (007)
   n := (select numero from public.creditos where id = i.credito);

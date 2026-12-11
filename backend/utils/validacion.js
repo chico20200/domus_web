@@ -29,6 +29,21 @@ function soloDigitos(valor) {
 }
 
 /**
+ * Teléfono opcional, el mismo en la ficha y en el perfil (E9-T4, C-07): celular de 10
+ * dígitos (09…) o fijo de 9 con el código de provincia (02…07). La misma regla y el mismo
+ * mensaje validan el formulario (lib/validacion.ts, validarTelefono) y la base
+ * (private.telefono_valido, 028 y 035). Devuelve el mensaje de error o "".
+ */
+function errorTelefono(valor) {
+  if (valor !== undefined && valor !== null && typeof valor !== "string") {
+    return "Usa un celular de 10 dígitos (09…) o un fijo de 9 con el código de provincia"
+  }
+  const t = soloDigitos(valor)
+  if (!t || /^09\d{8}$/.test(t) || /^0[2-7]\d{7}$/.test(t)) return ""
+  return "Usa un celular de 10 dígitos (09…) o un fijo de 9 con el código de provincia"
+}
+
+/**
  * El nombre de la caja como lo guarda la base: tildes en su forma compuesta (NFC), sin
  * espacios en los extremos y uno solo entre palabras. Lo que no es texto queda vacío
  */
@@ -58,4 +73,11 @@ function errorNombreCaja(nombre) {
   return ""
 }
 
-module.exports = { errorMonto, errorEntero, soloDigitos, limpiarNombreCaja, errorNombreCaja }
+module.exports = {
+  errorMonto,
+  errorEntero,
+  soloDigitos,
+  errorTelefono,
+  limpiarNombreCaja,
+  errorNombreCaja,
+}

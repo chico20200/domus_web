@@ -75,7 +75,7 @@ Con el token de la persona y la clave pública se puede hablar directo con Supab
 - Fichas: cédula ecuatoriana válida, teléfono y correo con forma correcta. Se guardan solo los dígitos. Desde la `028`, nombres y apellidos de 3 a 60 letras (como el perfil), teléfono de hasta 10 dígitos (celular `09…` o fijo de 9; sin `+593`) y dirección opcional que, si se escribe, tiene al menos 5 caracteres y 3 letras. Cada dato se revisa solo si se inserta o cambia: una ficha antigua se puede editar sin tocar lo que no cumple.
 - Créditos: monto mayor a 0, tasa anual de 0,01 % a 100 %, plazo de 1 a 120 meses. La base calcula el total, la cuota y el saldo, y la solicitud nace `pendiente`. Cambios de estado permitidos: `pendiente → activo` (al aprobar, con fechas), `activo ↔ vencido` y, desde la `033`, `pendiente → rechazado` (solo con `rechazar_solicitud_credito`, con motivo). `pagado` lo pone el último pago. `rechazado` es final: no cambia de estado ni recibe pagos.
 - Cuentas: nacen activas y en 0. Solo se cierran con saldo 0.
-- Perfil: nombres y apellidos por separado, cada uno de 3 a 60 letras (`027`; el nombre completo lo arma la base y no se escribe), teléfono de 10 dígitos. La foto la pone `poner_foto_perfil` (`012`).
+- Perfil: nombres y apellidos por separado, cada uno de 3 a 60 letras (`027`; el nombre completo lo arma la base y no se escribe). Desde la `035` (E9-T4), el teléfono con la regla y el mensaje de la ficha (celular de 10 dígitos que empieza en `09` o fijo de 9 con el código de provincia (`02`–`07`); vacío está permitido); se revisa solo si cambia. La foto la pone `poner_foto_perfil` (`012`).
 - Cajas: desde la `029`, descripción de 20 a 300 caracteres, sin espacios de más. Desde la `034`, el nombre de 3 a 80 caracteres con letras (con tildes y ñ), números del 0 al 9, espacios, punto, guion, apóstrofo, `º`, `°` y `&`, y al menos 3 letras o números ("---" o "º°&" no pasan; "123" sí). Se quitan los espacios de los extremos, se juntan los repetidos y las tildes se guardan compuestas (NFC); los mensajes son los mismos del formulario y del backend. Cada dato se revisa al crear la caja o al cambiarlo: una caja antigua con un nombre o una descripción que no cumplen se edita sin tocarlos.
 
 Una regla incumplida responde `400` con el mismo mensaje del formulario. El backend revisa antes lo que la base no ve, como los tres decimales (una columna `numeric(12,2)` los redondea sin avisar) o un plazo con decimales.
@@ -258,8 +258,9 @@ Devuelve el perfil del usuario autenticado, el estado de su cuenta y si administ
 Actualiza el perfil propio.
 
 - Body (al menos uno): `{ nombres?, apellidos?, telefono? }`. La foto va por `PUT /me/foto`; un `foto_url` o un `nombre` en el cuerpo se ignoran.
+  - `telefono`: la misma regla de la ficha (E9-T4): celular de 10 dígitos que empieza en `09` o fijo de 9 con el código de provincia (`02`–`07`); vacío está permitido. Se guarda solo con dígitos. Como en la base, se revisa solo si cambia: un teléfono de antes que no cumple no impide cambiar los nombres.
 - 200: `{ message, profile }`
-- 400: `{ error }` si no se envía ningún campo, o si los nombres, los apellidos o el teléfono no son válidos (lo dice la base)
+- 400: `{ error, campo: "telefono" }` si el teléfono no cumple la regla ("Usa un celular de 10 dígitos (09…) o un fijo de 9 con el código de provincia"); `{ error }` si no se envía ningún campo o si los nombres o los apellidos no son válidos (lo dice la base)
 
 ### PUT /api/profiles/me/foto · DELETE /api/profiles/me/foto
 
@@ -416,16 +417,17 @@ Registra un nuevo socio.
 - Rol mínimo: `tesorero`
 - Body: `{ nombre, apellido, cedula, telefono?, email?, direccion?, fecha_ingreso? }`
 - 201: `{ message, socio }`
-- 400: `{ error }` si faltan campos requeridos, la cédula ya existe en la caja o un dato no cumple las reglas de la ficha (ver "Reglas de los datos en la base")
+- `telefono`: celular de 10 dígitos que empieza en `09` o fijo de 9 con el código de provincia (`02`–`07`); vacío está permitido. Lo revisa el backend antes de la base (E9-T4) y se guarda solo con dígitos.
+- 400: `{ error }` si faltan campos requeridos, la cédula ya existe en la caja o un dato no cumple las reglas de la ficha (ver "Reglas de los datos en la base"); `{ error, campo: "telefono" }` si es el teléfono
 
 ### PUT /api/cajas/:cajaId/socios/:socioId
 
 Actualiza datos del socio.
 
 - Rol mínimo: `tesorero`
-- Body (al menos uno): `{ nombre?, apellido?, cedula?, telefono?, email?, direccion? }`
+- Body (al menos uno): `{ nombre?, apellido?, cedula?, telefono?, email?, direccion? }`. `telefono` con la regla de `POST`; si es el mismo que ya tenía la ficha, no se revisa (fichas antiguas)
 - 200: `{ message, socio }`
-- 400: `{ error }` si no se envían campos
+- 400: `{ error }` si no se envían campos o un dato no cumple las reglas de la ficha; `{ error, campo: "telefono" }` si es el teléfono
 
 ### DELETE /api/cajas/:cajaId/socios/:socioId
 
@@ -441,7 +443,7 @@ Reactiva a un socio que salió (Etapa 7, T8). Llegan sus datos revisados y la di
 - Rol mínimo: `coordinador`. Desde la migración `023`, la base también exige el coordinador para cambiar el estado de una ficha, en los dos sentidos.
 - Body: `{ nombre, apellido, cedula, telefono?, email?, direccion }`
 - 200: `{ message, socio }`
-- 400: faltan nombre, apellido o cédula; falta la dirección (`campo: "direccion"`); la cédula es de otra ficha de la caja.
+- 400: faltan nombre, apellido o cédula; falta la dirección (`campo: "direccion"`); el teléfono no cumple la regla de `POST` y no es el que ya tenía (`campo: "telefono"`); la cédula es de otra ficha de la caja.
 - 404: la ficha no existe. 409: la ficha ya está activa.
 
 ### GET /api/cajas/:cajaId/socios/:socioId/correcciones-ingreso
