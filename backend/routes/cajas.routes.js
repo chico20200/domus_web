@@ -7,14 +7,30 @@ const verifyToken = require("../middlewares/auth.middleware")
 const { requierePermiso } = require("../middlewares/permisos.middleware")
 const { calcularCiclos, validarConfigCiclo } = require("../utils/ciclos")
 const { EN_CURSO, agregarMora } = require("../utils/mora")
-const { errorMonto } = require("../utils/validacion")
+const { errorMonto, errorNombreCaja, limpiarNombreCaja } = require("../utils/validacion")
 const { tipoDeReparto } = require("../utils/reportes")
 const { leerFoto, subirFoto, quitarFoto, enlace, enlaces } = require("../utils/fotos")
 
 // Largos máximos de los datos de una caja (los mismos que el formulario)
-const LARGO_NOMBRE = 80
 const MINIMO_DESCRIPCION = 20 // el mismo de la base (029)
 const LARGO_DESCRIPCION = 300
+
+/** La descripción como la guarda la base: sin espacios de más. Lo que no es texto queda vacío */
+function limpiarDescripcion(valor) {
+  return typeof valor === "string" ? valor.normalize("NFC").trim().replace(/\s+/g, " ") : ""
+}
+
+/** Descripción de 20 a 300 caracteres (029); devuelve el mensaje de error o "" */
+function errorDescripcion(descripcion) {
+  if (!descripcion) return "Cuenta en una frase para quién es la caja y qué hace"
+  const largo = [...descripcion].length
+  if (largo < MINIMO_DESCRIPCION) {
+    return `Cuenta en al menos ${MINIMO_DESCRIPCION} caracteres para quién es la caja y qué hace`
+  }
+  if (largo > LARGO_DESCRIPCION)
+    return `La descripción tiene hasta ${LARGO_DESCRIPCION} caracteres`
+  return ""
+}
 
 router.use(verifyToken)
 
@@ -141,34 +157,13 @@ router.delete("/:cajaId/foto", requierePermiso("caja.configurar"), (req, res) =>
 router.post("/", async (req, res) => {
   const { nombre, descripcion, politicas_version } = req.body
 
-  const nombreLimpio = typeof nombre === "string" ? nombre.trim().replace(/\s+/g, " ") : ""
-  const descripcionLimpia =
-    typeof descripcion === "string" ? descripcion.trim().replace(/\s+/g, " ") : ""
-  if (!nombreLimpio) {
-    return res.status(400).json({ error: "Escribe el nombre de la caja", campo: "nombre" })
-  }
-  if (nombreLimpio.length > LARGO_NOMBRE) {
-    return res
-      .status(400)
-      .json({ error: `El nombre admite hasta ${LARGO_NOMBRE} caracteres`, campo: "nombre" })
-  }
-  if (!descripcionLimpia) {
-    return res
-      .status(400)
-      .json({ error: "Cuenta en una frase para quién es la caja y qué hace", campo: "descripcion" })
-  }
-  if (descripcionLimpia.length < MINIMO_DESCRIPCION) {
-    return res.status(400).json({
-      error: `Cuenta en al menos ${MINIMO_DESCRIPCION} caracteres para quién es la caja y qué hace`,
-      campo: "descripcion",
-    })
-  }
-  if (descripcionLimpia.length > LARGO_DESCRIPCION) {
-    return res.status(400).json({
-      error: `La descripción admite hasta ${LARGO_DESCRIPCION} caracteres`,
-      campo: "descripcion",
-    })
-  }
+  // El nombre con la misma regla del formulario y de la base (E9-T3, 034)
+  const nombreLimpio = limpiarNombreCaja(nombre)
+  const errorNombre = errorNombreCaja(nombreLimpio)
+  if (errorNombre) return res.status(400).json({ error: errorNombre, campo: "nombre" })
+  const descripcionLimpia = limpiarDescripcion(descripcion)
+  const errorDesc = errorDescripcion(descripcionLimpia)
+  if (errorDesc) return res.status(400).json({ error: errorDesc, campo: "descripcion" })
   const { error: errorCiclo, config } = validarConfigCiclo(req.body)
   if (errorCiclo) return res.status(400).json({ error: errorCiclo })
   if (politicas_version !== POLITICAS_VERSION) {
@@ -341,28 +336,60 @@ router.post("/:cajaId/eliminar", requierePermiso("caja.eliminar"), async (req, r
 
 // ─────────────────────────────────────────────
 // PUT /api/cajas/:cajaId
-// Edita nombre/descripción — solo coordinador
+// Edita el nombre, la descripción o los dos — solo coordinador. Cada dato se revisa solo
+// si se envía: una caja con un dato antiguo que no cumple puede cambiar el otro (E9-T3).
+// Las mismas reglas del asistente; la base las vuelve a revisar (029 y 034)
 // ─────────────────────────────────────────────
 router.put("/:cajaId", requierePermiso("caja.configurar"), async (req, res) => {
   const { cajaId } = req.params
-  const { nombre, descripcion } = req.body
+  const { nombre, descripcion } = req.body ?? {}
 
   const updates = {}
-  if (nombre) updates.nombre = nombre.trim()
-  if (descripcion !== undefined) updates.descripcion = descripcion.trim()
+  if (nombre !== undefined) {
+    const limpio = limpiarNombreCaja(nombre)
+    const problema = errorNombreCaja(limpio)
+    if (problema) return res.status(400).json({ error: problema, campo: "nombre" })
+    updates.nombre = limpio
+  }
+  if (descripcion !== undefined) {
+    const limpia = limpiarDescripcion(descripcion)
+    const problema = errorDescripcion(limpia)
+    if (problema) return res.status(400).json({ error: problema, campo: "descripcion" })
+    updates.descripcion = limpia
+  }
 
   if (Object.keys(updates).length === 0) {
     return res.status(400).json({ error: "No se enviaron campos para actualizar" })
   }
 
+  // En una caja bloqueada o eliminada el RLS no deja cambiar nada (004): la fila no se
+  // actualiza y no hay error. Se avisa con el mismo mensaje que las funciones de la base
+  const { data: actual, error: errorLeer } = await req.db
+    .from("cajas")
+    .select("estado")
+    .eq("id", cajaId)
+    .single()
+  if (errorLeer) return responderError(res, errorLeer)
+  if (actual.estado !== "activa") {
+    return res.status(409).json({ error: "La caja no admite cambios" })
+  }
+
   const { data, error } = await req.db
     .from("cajas")
-    .update(updates)
+    .update({ ...updates, updated_at: new Date().toISOString() })
     .eq("id", cajaId)
     .select()
     .single()
 
   if (error) {
+    // La base revisa lo mismo; su mensaje va en el campo que lo causó
+    const campo = /nombre/i.test(error.message ?? "")
+      ? "nombre"
+      : /descripci|para quién es la caja/i.test(error.message ?? "")
+        ? "descripcion"
+        : undefined
+    if (campo && error.code === "DM400")
+      return res.status(400).json({ error: error.message, campo })
     return responderError(res, error)
   }
 

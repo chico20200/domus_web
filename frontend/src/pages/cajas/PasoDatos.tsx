@@ -9,6 +9,7 @@ import { cajasService } from "../../api/cajas.service"
 import type { CreateCajaResponse } from "../../api/cajas.types"
 import { AYUDA_CICLO, DURACIONES, OPCIONES_MES, ejemploCiclo } from "../../lib/ciclo"
 import { hoyISO } from "../../lib/format"
+import { limpiarNombreCaja, validarNombreCaja } from "../../lib/validacion"
 import { POLITICAS_VERSION } from "../../lib/politicas"
 import { PasoAsistente } from "./PasoAsistente"
 import { AYUDA } from "../../lib/ayuda"
@@ -26,7 +27,7 @@ export interface DatosCaja {
   duracion: string
 }
 
-/** Los mismos largos que valida el backend (POST /cajas) y la base (029) */
+/** Los mismos largos que valida el backend (POST /cajas) y la base (029 y 034) */
 const LARGO_NOMBRE = 80
 const MINIMO_DESCRIPCION = 20
 const LARGO_DESCRIPCION = 300
@@ -55,7 +56,9 @@ export function PasoDatos({ datos, onCambiar, onCreada, onAtras }: Props) {
 
   function validar() {
     const e: Partial<Record<Campo, string>> = {}
-    if (!datos.nombre.trim()) e.nombre = "Escribe el nombre de la caja"
+    // La misma regla que el backend y la base (E9-T3, 034)
+    const errorNombre = validarNombreCaja(datos.nombre)
+    if (errorNombre) e.nombre = errorNombre
     const descripcion = limpiarDescripcion(datos.descripcion)
     if (!descripcion) {
       e.descripcion = "Cuenta en una frase para quién es la caja y qué hace"
@@ -77,7 +80,7 @@ export function PasoDatos({ datos, onCambiar, onCreada, onAtras }: Props) {
     setCreando(true)
     try {
       const r = await cajasService.crear({
-        nombre: datos.nombre.trim(),
+        nombre: limpiarNombreCaja(datos.nombre),
         descripcion: limpiarDescripcion(datos.descripcion),
         fecha_fundacion: datos.fundacion,
         mes_inicio_ciclo: Number(datos.mesInicio),
@@ -116,6 +119,7 @@ export function PasoDatos({ datos, onCambiar, onCreada, onAtras }: Props) {
           value={datos.nombre}
           onChange={(e) => cambiar("nombre", e.target.value)}
           placeholder="Caja Comunitaria Norte"
+          hint="De 3 a 80 caracteres: letras, números, espacios, punto, guion, apóstrofo, º, ° y &."
           maxLength={LARGO_NOMBRE}
           error={errores.nombre}
           required

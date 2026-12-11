@@ -76,7 +76,7 @@ Con el token de la persona y la clave pública se puede hablar directo con Supab
 - Créditos: monto mayor a 0, tasa anual de 0,01 % a 100 %, plazo de 1 a 120 meses. La base calcula el total, la cuota y el saldo, y la solicitud nace `pendiente`. Cambios de estado permitidos: `pendiente → activo` (al aprobar, con fechas), `activo ↔ vencido` y, desde la `033`, `pendiente → rechazado` (solo con `rechazar_solicitud_credito`, con motivo). `pagado` lo pone el último pago. `rechazado` es final: no cambia de estado ni recibe pagos.
 - Cuentas: nacen activas y en 0. Solo se cierran con saldo 0.
 - Perfil: nombres y apellidos por separado, cada uno de 3 a 60 letras (`027`; el nombre completo lo arma la base y no se escribe), teléfono de 10 dígitos. La foto la pone `poner_foto_perfil` (`012`).
-- Cajas: desde la `029`, descripción de 20 a 300 caracteres, sin espacios de más. Se revisa al crear la caja o al cambiar la descripción: una caja antigua con descripción corta se edita sin tocarla.
+- Cajas: desde la `029`, descripción de 20 a 300 caracteres, sin espacios de más. Desde la `034`, el nombre de 3 a 80 caracteres con letras (con tildes y ñ), números del 0 al 9, espacios, punto, guion, apóstrofo, `º`, `°` y `&`, y al menos 3 letras o números ("---" o "º°&" no pasan; "123" sí). Se quitan los espacios de los extremos, se juntan los repetidos y las tildes se guardan compuestas (NFC); los mensajes son los mismos del formulario y del backend. Cada dato se revisa al crear la caja o al cambiarlo: una caja antigua con un nombre o una descripción que no cumplen se edita sin tocarlos.
 
 Una regla incumplida responde `400` con el mismo mensaje del formulario. El backend revisa antes lo que la base no ve, como los tres decimales (una columna `numeric(12,2)` los redondea sin avisar) o un plazo con decimales.
 
@@ -302,7 +302,7 @@ Se guarda en el bucket privado `cajas`, en `{caja}/{uuid}.jpg`. `poner_foto_caja
 Crea una caja con su periodo (asistente `/cajas/nueva`). El creador queda registrado como `coordinador` y se guarda su aceptación de las políticas de uso en `aceptaciones_politicas` (migración `002`).
 
 - Body: `{ nombre, descripcion, fecha_fundacion, mes_inicio_ciclo, duracion_ciclo?, politicas_version }`
-  - `nombre`: obligatorio, hasta 80 caracteres (se quitan espacios de más). `descripcion`: obligatoria, de 20 a 300 caracteres (Etapa 8, T7; también la revisa la base, migración `029`).
+  - `nombre`: obligatorio, de 3 a 80 caracteres con letras (con tildes y ñ), números del 0 al 9, espacios, punto, guion, apóstrofo, `º`, `°` y `&`, y al menos 3 letras o números ("---" o "º°&" no pasan; "123" sí). Se quitan los espacios de los extremos, se juntan los repetidos y las tildes se guardan compuestas (NFC). La misma regla y los mismos mensajes en el formulario, aquí y en la base (E9-T3, migración `034`). `descripcion`: obligatoria, de 20 a 300 caracteres (Etapa 8, T7; también la revisa la base, migración `029`).
   - `fecha_fundacion`: `AAAA-MM-DD`, no posterior a hoy. `mes_inicio_ciclo`: entero 1–12. `duracion_ciclo`: entero 1–24, 12 si no se envía. Misma validación que `PUT /configuracion-ciclo`.
   - `politicas_version`: la versión de las políticas que se aceptó; tiene que ser la vigente (`utils/politicas.js`).
 - 201: `{ message, caja: { id, nombre, descripcion, fecha_fundacion, mes_inicio_ciclo, duracion_ciclo, rol }, ciclo_actual }`
@@ -327,13 +327,14 @@ Devuelve el detalle de la caja, el rol del usuario y un resumen de indicadores (
 
 ### PUT /api/cajas/:cajaId
 
-Edita nombre/descripción de la caja.
+Edita el nombre, la descripción o los dos. Cada dato se revisa solo si se envía: una caja con un nombre o una descripción antiguos que no cumplen la regla puede cambiar el otro sin tocarlos.
 
 - Rol mínimo: `coordinador`
-- Body (al menos uno): `{ nombre?, descripcion? }`
+- Body (al menos uno): `{ nombre?, descripcion? }`. `nombre` con la regla de `POST /cajas` (un nombre vacío se rechaza, no se ignora); `descripcion` de 20 a 300 caracteres. Los dos se limpian como en `POST /cajas`
 - 200: `{ message, caja }`
-- 400: `{ error }` si no se envían campos, o si la descripción nueva no tiene de 20 a 300 caracteres (lo dice la base, migración `029`)
-- 403: `{ error: 'Tu rol no permite esta acción' }`
+- 400: `{ error, campo }` con `campo` `nombre` o `descripcion`; `{ error }` si no se envía ningún campo. Si la base rechaza el dato (029 o 034), su mensaje también va con su `campo`
+- 403: `{ error: 'Tu rol no permite esta acción en esta caja' }`
+- 409: `{ error: 'La caja no admite cambios' }` en una caja bloqueada o eliminada (el RLS de la `004` tampoco deja cambiarla)
 
 ### GET /api/cajas/:cajaId/configuracion-credito
 

@@ -106,6 +106,36 @@ export function filtrarNombres(valor: string) {
   return valor.replace(/[^\p{L}' -]/gu, "")
 }
 
+/**
+ * Nombre de la caja (HU004, E9-T3): de 3 a 80 caracteres con letras (con tildes y ñ),
+ * números del 0 al 9, espacios, punto, guion, apóstrofo, º, ° y &, y al menos 3 letras o
+ * números. La misma regla, en el mismo orden y con los mismos mensajes, validan el backend
+ * (backend/utils/validacion.js, errorNombreCaja) y la base (private.validar_caja, 034).
+ */
+export function validarNombreCaja(valor: string): string {
+  const n = limpiarNombreCaja(valor)
+  if (!n) return "Escribe el nombre de la caja"
+  // Se cuentan caracteres, como length en la base
+  const largo = [...n].length
+  if (largo < 3 || largo > 80) return "El nombre tiene de 3 a 80 caracteres"
+  if (!/^[\p{L}0-9 .'º°&-]+$/u.test(n)) {
+    return "El nombre lleva letras, números, espacios, punto, guion, apóstrofo, º, ° o &"
+  }
+  // º cuenta como letra en JavaScript y en la base: se descuenta a mano
+  if ((n.match(/[\p{L}0-9]/gu) ?? []).filter((c) => c !== "º").length < 3) {
+    return "El nombre lleva al menos 3 letras o números"
+  }
+  return ""
+}
+
+/**
+ * El nombre como lo guarda la base: tildes en su forma compuesta (NFC), sin espacios en
+ * los extremos y uno solo entre palabras
+ */
+export function limpiarNombreCaja(valor: string) {
+  return valor.normalize("NFC").trim().replace(/\s+/g, " ")
+}
+
 /** Teléfono del perfil (HU016): opcional, y si se escribe, exactamente 10 dígitos */
 export function validarTelefonoPerfil(valor: string): string {
   const t = soloDigitos(valor)
