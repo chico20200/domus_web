@@ -92,7 +92,7 @@ export function CampanaPendientes({ cajaId }: { cajaId: string }) {
         title={etiqueta}
         aria-expanded={abierto}
         aria-controls={panelId}
-        className="relative flex size-8 shrink-0 items-center justify-center rounded-lg border border-base text-secondary transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus aria-expanded:bg-surface-2 aria-expanded:text-primary"
+        className="relative flex size-9 shrink-0 md:size-8 items-center justify-center rounded-lg border border-base text-secondary transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus aria-expanded:bg-surface-2 aria-expanded:text-primary"
       >
         <Bell size={16} aria-hidden="true" />
         {n > 0 && (

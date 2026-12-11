@@ -12,16 +12,17 @@ import {
   ChevronRight,
   Building2,
   ArrowLeftRight,
+  X,
 } from "lucide-react"
 import { useCaja } from "../../context/CajaContext"
 import { ETIQUETA_ROL, tieneRol } from "../../lib/roles"
 import { Avatar } from "../Avatar"
 import { useFotoCaja } from "../../lib/fotos"
 
-interface SidebarProps {
-  abierto: boolean
-  onToggle: () => void
-}
+type SidebarProps =
+  | { movil?: false; abierto: boolean; onToggle: () => void; onCerrar?: never }
+  /** Panel del menú en pantallas angostas (E9-T10): siempre expandido, sin contraer */
+  | { movil: true; onCerrar: () => void; abierto?: never; onToggle?: never }
 
 /**
  * Barra lateral: caja activa con el rol, navegación según el rol, cambiar de caja y
@@ -36,8 +37,14 @@ interface SidebarProps {
  *
  * El enlace activo se marca con fondo surface-2, texto en accion-texto y una barra de
  * 3 px a la izquierda (no con un fondo teñido, que no cumple AA con esta paleta).
+ *
+ * Bajo 768 px (E9-T10) AppLayout la muestra con `movil` dentro de un panel que se abre
+ * desde la barra superior: mide siempre 224 px, no se contrae, lleva "Cerrar menú" y
+ * avisa con `onCerrar` al elegir una sección, para que el panel se cierre.
  */
-export function Sidebar({ abierto, onToggle }: SidebarProps) {
+export function Sidebar(props: SidebarProps) {
+  const { movil, onCerrar } = props
+  const abierto = movil ? true : props.abierto
   const navigate = useNavigate()
   const { cajaActiva, salirDeCaja } = useCaja()
   const { fotoUrl, refrescar } = useFotoCaja(cajaActiva?.id ?? null)
@@ -76,8 +83,9 @@ export function Sidebar({ abierto, onToggle }: SidebarProps) {
     <aside
       className={[
         "flex shrink-0 flex-col overflow-hidden border-r border-base bg-surface",
-        "transition-[width] duration-200 motion-reduce:transition-none",
-        abierto ? "w-56" : "w-14",
+        movil
+          ? "h-full w-56"
+          : `transition-[width] duration-200 motion-reduce:transition-none ${abierto ? "w-56" : "w-14"}`,
       ].join(" ")}
     >
       {/* Caja activa */}
@@ -92,6 +100,17 @@ export function Sidebar({ abierto, onToggle }: SidebarProps) {
           ) : (
             <p className="truncate text-sm text-secondary">Sin caja elegida</p>
           ))}
+        {movil && (
+          <button
+            type="button"
+            onClick={onCerrar}
+            aria-label="Cerrar menú"
+            title="Cerrar menú"
+            className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       <nav aria-label="Secciones de la caja" className="flex-1 overflow-y-auto py-2">
@@ -101,6 +120,7 @@ export function Sidebar({ abierto, onToggle }: SidebarProps) {
             to={to}
             aria-label={abierto ? undefined : label}
             title={abierto ? undefined : label}
+            onClick={onCerrar}
             className={({ isActive }) => claseEnlace(isActive)}
           >
             <Icon size={18} className="shrink-0" aria-hidden="true" />
@@ -119,6 +139,7 @@ export function Sidebar({ abierto, onToggle }: SidebarProps) {
           <button
             type="button"
             onClick={() => {
+              onCerrar?.()
               salirDeCaja()
               navigate("/cajas")
             }}
@@ -132,21 +153,24 @@ export function Sidebar({ abierto, onToggle }: SidebarProps) {
         </div>
       </nav>
 
-      <div className="flex shrink-0 flex-col gap-1 border-t border-base p-2">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-label={abierto ? "Contraer menú lateral" : "Expandir menú lateral"}
-          aria-expanded={abierto}
-          className={`${botonPie} justify-center`}
-        >
-          {abierto ? (
-            <ChevronLeft size={16} aria-hidden="true" />
-          ) : (
-            <ChevronRight size={16} aria-hidden="true" />
-          )}
-        </button>
-      </div>
+      {/* En el panel móvil no se contrae: se cierra con "Cerrar menú" */}
+      {!movil && (
+        <div className="flex shrink-0 flex-col gap-1 border-t border-base p-2">
+          <button
+            type="button"
+            onClick={props.onToggle}
+            aria-label={abierto ? "Contraer menú lateral" : "Expandir menú lateral"}
+            aria-expanded={abierto}
+            className={`${botonPie} justify-center`}
+          >
+            {abierto ? (
+              <ChevronLeft size={16} aria-hidden="true" />
+            ) : (
+              <ChevronRight size={16} aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      )}
     </aside>
   )
 }

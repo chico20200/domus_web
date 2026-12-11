@@ -76,10 +76,11 @@ export default function ProfilePage() {
     <PageShell titulo="Mi perfil" ancho="formulario">
       <Panel>
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="truncate text-xl font-semibold text-primary">
+          {/* En el teléfono el nombre y el correo bajan de línea; desde 768 px se cortan */}
+          <p className="text-xl font-semibold break-words text-primary md:truncate">
             {perfil.nombre || "Sin nombre"}
           </p>
-          <p className="truncate text-sm text-secondary">{correo}</p>
+          <p className="text-sm break-all text-secondary md:truncate">{correo}</p>
         </div>
         <EditorFoto
           avatar={

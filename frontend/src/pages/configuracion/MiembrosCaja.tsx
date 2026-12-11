@@ -109,6 +109,8 @@ export function MiembrosCaja({ cajaId, esCoordinador }: MiembrosCajaProps) {
             // Mientras la base no se migre, puede llegar "admin": se muestra como coordinador
             const rol = normalizarRol(m.rol)
             const editable = esCoordinador && !esYo
+            // Bajo 768 px (E9-T10) el nombre ocupa su línea junto a la inicial (36 px + 16 de
+            // separación) y el rol con el botón de remover bajan a la línea siguiente
             return (
               <li
                 key={m.id}
@@ -121,7 +123,7 @@ export function MiembrosCaja({ cajaId, esCoordinador }: MiembrosCajaProps) {
                   {(m.profiles?.nombre || m.email)?.[0]?.toUpperCase() ?? "?"}
                 </span>
 
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-md:basis-[calc(100%-3.25rem)]">
                   <p className="truncate text-sm font-medium text-primary">
                     {nombreDe(m)}
                     {esYo && <span className="font-normal text-muted"> (tú)</span>}
@@ -133,7 +135,7 @@ export function MiembrosCaja({ cajaId, esCoordinador }: MiembrosCajaProps) {
 
                 {editable ? (
                   <>
-                    <div className="w-40">
+                    <div className="w-40 max-md:flex-1">
                       <SelectField
                         label={`Rol de ${nombreDe(m)}`}
                         ocultarEtiqueta
@@ -147,7 +149,7 @@ export function MiembrosCaja({ cajaId, esCoordinador }: MiembrosCajaProps) {
                       onClick={() => remover(m)}
                       aria-label={`Remover a ${nombreDe(m)}`}
                       title="Remover de la caja"
-                      className="flex size-8 shrink-0 items-center justify-center rounded-lg text-destructivo transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus"
+                      className="flex size-9 shrink-0 items-center justify-center rounded-lg text-destructivo md:size-8 transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus"
                     >
                       <UserMinus size={16} aria-hidden="true" />
                     </button>

@@ -10,7 +10,7 @@ export function EnlaceIr({ to, children }: { to: string; children: string }) {
   return (
     <Link
       to={to}
-      className="inline-flex w-fit items-center gap-1 rounded-sm text-sm font-medium text-accion-texto underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      className="inline-flex w-fit items-center gap-1 rounded-sm text-sm max-md:-my-2 max-md:py-2 font-medium text-accion-texto underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       {children}
       <ArrowRight size={14} aria-hidden="true" />

@@ -101,7 +101,7 @@ export function InfoTip({ ayuda }: InfoTipProps) {
         aria-label={`Ayuda: ${ayuda.titulo}`}
         aria-expanded={abierto}
         aria-controls={panelId}
-        className="-m-1 inline-flex shrink-0 rounded-full p-1 align-middle text-muted transition-colors hover:text-accion-texto focus-visible:outline-2 focus-visible:outline-focus aria-expanded:text-accion-texto"
+        className="-m-1 inline-flex shrink-0 rounded-full p-1 align-middle max-md:-m-3 max-md:p-3 text-muted transition-colors hover:text-accion-texto focus-visible:outline-2 focus-visible:outline-focus aria-expanded:text-accion-texto"
       >
         <CircleHelp size={16} aria-hidden="true" />
       </button>

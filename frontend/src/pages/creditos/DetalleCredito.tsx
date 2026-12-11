@@ -295,8 +295,9 @@ export function DetalleCredito({
               : undefined
           }
         >
-          {/* Las cuatro formas de pago en una fila centrada; si no caben, siguen centradas */}
-          <div className="flex flex-wrap justify-center gap-2">
+          {/* Las cuatro formas de pago en una fila centrada; si no caben, siguen centradas.
+              Bajo 768 px (E9-T10), en dos columnas de igual ancho: la fila necesita 534 px */}
+          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:justify-center">
             <Button
               label="Pago completo"
               compacto

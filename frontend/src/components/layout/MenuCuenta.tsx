@@ -85,7 +85,7 @@ export function MenuCuenta() {
         title={user?.email}
         aria-expanded={abierto}
         aria-controls={panelId}
-        className="shrink-0 rounded-full transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="shrink-0 rounded-full transition-opacity max-md:flex max-md:size-9 max-md:items-center max-md:justify-center hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         <Avatar
           url={perfil?.foto_url}
