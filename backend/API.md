@@ -73,7 +73,7 @@ Con el token de la persona y la clave pública se puede hablar directo con Supab
 
 - Saldos, movimientos y pagos solo cambian con `registrar_movimiento` y `registrar_pago_credito`. Nadie escribe a mano un saldo, un movimiento ni un pago, y nadie borra filas.
 - Fichas: cédula ecuatoriana válida, teléfono y correo con forma correcta. Se guardan solo los dígitos. Desde la `028`, nombres y apellidos de 3 a 60 letras (como el perfil), teléfono de hasta 10 dígitos (celular `09…` o fijo de 9; sin `+593`) y dirección opcional que, si se escribe, tiene al menos 5 caracteres y 3 letras. Cada dato se revisa solo si se inserta o cambia: una ficha antigua se puede editar sin tocar lo que no cumple.
-- Créditos: monto mayor a 0, tasa anual de 0,01 % a 100 %, plazo de 1 a 120 meses. La base calcula el total, la cuota y el saldo, y la solicitud nace `pendiente`. Cambios de estado permitidos: `pendiente → activo` (al aprobar, con fechas) y `activo ↔ vencido`. `pagado` lo pone el último pago.
+- Créditos: monto mayor a 0, tasa anual de 0,01 % a 100 %, plazo de 1 a 120 meses. La base calcula el total, la cuota y el saldo, y la solicitud nace `pendiente`. Cambios de estado permitidos: `pendiente → activo` (al aprobar, con fechas), `activo ↔ vencido` y, desde la `033`, `pendiente → rechazado` (solo con `rechazar_solicitud_credito`, con motivo). `pagado` lo pone el último pago. `rechazado` es final: no cambia de estado ni recibe pagos.
 - Cuentas: nacen activas y en 0. Solo se cierran con saldo 0.
 - Perfil: nombres y apellidos por separado, cada uno de 3 a 60 letras (`027`; el nombre completo lo arma la base y no se escribe), teléfono de 10 dígitos. La foto la pone `poner_foto_perfil` (`012`).
 - Cajas: desde la `029`, descripción de 20 a 300 caracteres, sin espacios de más. Se revisa al crear la caja o al cambiar la descripción: una caja antigua con descripción corta se edita sin tocarla.
@@ -81,6 +81,15 @@ Con el token de la persona y la clave pública se puede hablar directo con Supab
 Una regla incumplida responde `400` con el mismo mensaje del formulario. El backend revisa antes lo que la base no ve, como los tres decimales (una columna `numeric(12,2)` los redondea sin avisar) o un plazo con decimales.
 
 El prepago (en pantalla, "pago adelantado") solo se acepta con el crédito al día; ver "Pago adelantado por monto". El abono sí se acepta en un crédito `vencido`.
+
+### Rechazo de solicitudes de crédito (E9-T2, migraciones 032 y 033)
+
+- `032` agrega el valor `rechazado` al enum `estado_credito` (va sola: un valor nuevo de un enum no se usa en la misma transacción que lo crea).
+- `033` agrega a `creditos` las columnas `rechazado_en` (fecha de Ecuador), `rechazado_por` y `motivo_rechazo`. Nadie las escribe a mano: `authenticated` no tiene permiso sobre ellas.
+- `public.rechazar_solicitud_credito(p_caja, p_credito, p_motivo)`, todo o nada: exige el rol tesorero (o coordinador), la caja operable, que el crédito sea de la caja y esté `pendiente`, y un motivo de 10 a 300 caracteres sin contar los espacios de los extremos.
+- El trigger `validar_credito` revisa lo mismo para cualquiera, también dentro de las funciones con permisos propios: solo `pendiente → rechazado`, con motivo, fecha y quién; una rechazada no vuelve a ningún estado y su rechazo no se cambia.
+- La rechazada conserva su número. No cuenta como deuda ni como pendiente en ningún lado (resumen, Reportes, campana, panel del administrador, salida) y no impide eliminar la caja: `requisitos_eliminar_caja` solo cuenta las `pendiente`, `activo` y `vencido`.
+- El socio dueño ve la fecha y el motivo (el RLS de `creditos` ya le deja ver lo suyo); los demás socios no ven la fila.
 
 ### Fondos de caja (T18, migración 014)
 
@@ -587,7 +596,8 @@ Lista los créditos de la caja con datos del socio.
 
 - Rol mínimo: `tesorero` (permiso `datos.ver`: el socio no ve los datos de los demás)
 - 200: `{ creditos }`. Cada crédito trae `mora`, calculada al leer (no se guarda): `{ cuotas_vencidas, monto_vencido, desde }` si tiene al menos una cuota vencida sin pagar, o `null` si está al día o no está en curso. Una cuota vence el último día de su mes y está vencida desde el mes siguiente; `desde` es el vencimiento de la más antigua. Solo los créditos `activo` o `vencido` pueden estar en mora.
-- `estado` es el de la base: `pendiente`, `activo`, `pagado` o `vencido`. La mora no es un estado: un crédito `activo` puede estar en mora.
+- `estado` es el de la base: `pendiente`, `activo`, `pagado`, `vencido` o `rechazado` (desde la `032`; final, ver "Rechazo de solicitudes de crédito"). La mora no es un estado: un crédito `activo` puede estar en mora.
+- Una solicitud rechazada trae `rechazado_en`, `rechazado_por` y `motivo_rechazo`; en las demás van en `null`.
 - `numero`: 1, 2, 3… dentro de la caja, en el orden de solicitud (migración `007`). Lo asigna la base al registrar la solicitud; lo que se envíe se ignora y después no se cambia. La tabla de amortización (`GET /creditos/:id/amortizacion`) también lo devuelve en `credito.numero`.
 
 ### GET /api/cajas/:cajaId/creditos/mios
@@ -602,7 +612,7 @@ Los créditos y solicitudes del usuario en esta caja ("Mis créditos", T27). La 
 Detalle de un crédito y sus pagos asociados.
 
 - Rol mínimo: `socio`, solo para sus propios créditos (uno ajeno responde 404, igual que uno que no existe); `tesorero` y `coordinador`, cualquiera (T27). El RLS ya esconde lo ajeno; la ruta lo comprueba también
-- 200: `{ credito, pagos }`; `credito.mora` como en el listado
+- 200: `{ credito, pagos }`; `credito.mora` como en el listado. En una solicitud rechazada, `credito.rechazado_por_nombre` es el nombre de quien la rechazó, o `null` si ya no comparte la caja con quien consulta
 - 404: `{ error: 'Crédito no encontrado' }`
 
 `GET /creditos/:creditoId/amortizacion` y `GET /creditos/:creditoId/pagos/proxima-cuota` siguen la misma regla: el socio, solo en sus propios créditos. Registrar pagos, solicitar y aprobar sigue siendo del tesorero.
@@ -633,6 +643,17 @@ Aprueba una solicitud pendiente: fija fecha de desembolso/vencimiento y pasa a e
 - 200: `{ message, credito }`
 - 400: `{ error: 'Sólo se pueden aprobar solicitudes pendientes' }`
 - 404: `{ error: 'Crédito no encontrado' }`
+
+### PUT /api/cajas/:cajaId/creditos/:creditoId/rechazar
+
+Rechaza una solicitud pendiente con un motivo (E9-T2). Queda `rechazado` con la fecha de hoy y quién la rechazó; ya no se aprueba ni recibe pagos. El socio dueño ve la fecha y el motivo en "Mis créditos". Llama a `rechazar_solicitud_credito` (migración `033`).
+
+- Rol mínimo: `tesorero` (permiso `creditos.rechazar`, el mismo nivel que aprobar)
+- Body: `{ motivo }`, de 10 a 300 caracteres sin contar los espacios de los extremos
+- 200: `{ message: 'Solicitud rechazada', credito }`
+- 400: `{ error: 'Escribe el motivo del rechazo (al menos 10 caracteres)', campo: 'motivo' }` o `{ error: 'El motivo del rechazo tiene como máximo 300 caracteres', campo: 'motivo' }`
+- 404: `{ error: 'Solicitud no encontrada' }` (no existe, es de otra caja o no hay permiso)
+- 409: `{ error: 'Solo se rechaza una solicitud pendiente' }` (activa, pagada o ya rechazada) o `{ error: 'La caja no admite cambios' }` (bloqueada o eliminada)
 
 ### POST /api/cajas/:cajaId/creditos/:creditoId/pago
 

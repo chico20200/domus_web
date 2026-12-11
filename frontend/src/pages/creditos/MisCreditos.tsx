@@ -14,7 +14,8 @@ import { EN_CURSO, estadoCredito, numeroCredito } from "../../lib/creditos"
 import { DetalleCredito } from "./DetalleCredito"
 
 /**
- * "Mis créditos" del socio (T27), en solo lectura: sus solicitudes pendientes y todos sus
+ * "Mis créditos" del socio (T27), en solo lectura: sus solicitudes (pendientes y rechazadas,
+ * con la fecha y el motivo del rechazo, E9-T2) y todos sus
  * créditos, con el detalle de cada uno (cuotas, pagos y tabla de amortización). No puede
  * hacer solicitudes ni registrar pagos: eso lo hace el tesorero. El servidor resuelve su
  * ficha y devuelve solo lo suyo.
@@ -66,8 +67,10 @@ export function MisCreditos({ cajaId, nombreCaja }: { cajaId: string; nombreCaja
   }
 
   const todos = datos?.creditos ?? []
-  const solicitudes = todos.filter((c) => c.estado === "pendiente")
-  const creditos = todos.filter((c) => c.estado !== "pendiente")
+  // Una solicitud rechazada nunca fue un crédito: va con las solicitudes (E9-T2)
+  const esSolicitud = (c: Credito) => c.estado === "pendiente" || c.estado === "rechazado"
+  const solicitudes = todos.filter(esSolicitud)
+  const creditos = todos.filter((c) => !esSolicitud(c))
   const enCurso = creditos.filter((c) => EN_CURSO.includes(c.estado))
   const porPagar = enCurso.reduce((s, c) => s + Number(c.saldo_pendiente), 0)
 
@@ -87,6 +90,12 @@ export function MisCreditos({ cajaId, nombreCaja }: { cajaId: string; nombreCaja
             {conDesembolso && c.fecha_desembolso ? ` · desde el ${fecha(c.fecha_desembolso)}` : ""}
             {!conDesembolso && c.created_at ? ` · pedida el ${fecha(c.created_at)}` : ""}
           </span>
+          {c.estado === "rechazado" && (
+            <span className="text-xs text-secondary">
+              Rechazada{c.rechazado_en ? ` el ${fecha(c.rechazado_en)}` : ""}
+              {c.motivo_rechazo ? `. Motivo: ${c.motivo_rechazo}` : ""}
+            </span>
+          )}
         </div>
       ),
     },
@@ -138,7 +147,7 @@ export function MisCreditos({ cajaId, nombreCaja }: { cajaId: string; nombreCaja
         <section className="flex flex-col gap-3">
           <h2 className="text-base font-semibold text-primary">Solicitudes</h2>
           <DataTable<Credito>
-            descripcion="Tus solicitudes de crédito pendientes de aprobación"
+            descripcion="Tus solicitudes de crédito: las pendientes de aprobación y las rechazadas"
             filas={solicitudes}
             claveFila={(c) => c.id}
             columnas={columnas(false)}

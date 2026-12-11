@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react"
-import { CircleCheck, Coins, FileText, HandCoins, Undo2, Wallet } from "lucide-react"
+import { CircleCheck, CircleX, Coins, FileText, HandCoins, Undo2, Wallet } from "lucide-react"
 import { Panel } from "../../components/Panel"
 import { Button } from "../../components/Button"
 import { Badge } from "../../components/Badge"
@@ -22,9 +22,10 @@ import { useDatos } from "../../lib/useDatos"
 import { EN_CURSO, estadoCredito, nombreSocio, numeroCredito } from "../../lib/creditos"
 import { InfoTip } from "../../components/InfoTip"
 import { AYUDA } from "../../lib/ayuda"
+import { RechazarSolicitudModal } from "./RechazarSolicitudModal"
 
 /**
- * Detalle de un crédito: cifras, aprobación, pagos, pago adelantado e historial.
+ * Detalle de un crédito: cifras, aprobación o rechazo, pagos, pago adelantado e historial.
  * `puedeOperar` (tesorero o coordinador) muestra las acciones; sin él, solo lectura.
  */
 
@@ -65,6 +66,7 @@ export function DetalleCredito({
   const [verAbono, setVerAbono] = useState(false)
   const [verAdelanto, setVerAdelanto] = useState(false)
   const [verTabla, setVerTabla] = useState(false)
+  const [verRechazo, setVerRechazo] = useState(false)
 
   async function actualizar() {
     await recargar()
@@ -204,7 +206,10 @@ export function DetalleCredito({
             <div key={etiqueta} className="flex flex-col gap-1">
               <dt className="text-xs text-secondary">{etiqueta}</dt>
               <dd className="text-base font-medium text-primary tabular-nums">
-                {moneda(valor as number)}
+                {/* Una solicitud rechazada no es deuda (E9-T2) */}
+                {etiqueta === "Saldo pendiente" && c.estado === "rechazado"
+                  ? "—"
+                  : moneda(valor as number)}
               </dd>
             </div>
           ))}
@@ -221,6 +226,15 @@ export function DetalleCredito({
               <InfoTip ayuda={AYUDA.aprobarCredito} />
             </span>
           )}
+          {c.estado === "pendiente" && puedeOperar && (
+            <Button
+              label="Rechazar la solicitud"
+              variant="secondary"
+              icon={CircleX}
+              disabled={procesando}
+              onClick={() => setVerRechazo(true)}
+            />
+          )}
           <Button
             label="Ver tabla de amortización"
             variant="secondary"
@@ -229,6 +243,22 @@ export function DetalleCredito({
           />
         </div>
       </Panel>
+
+      {/* Solicitud rechazada (E9-T2): la ven el tesorero y el socio dueño */}
+      {c.estado === "rechazado" && (
+        <Panel titulo="Solicitud rechazada">
+          <p className="text-sm text-primary">
+            Rechazada
+            {c.rechazado_en ? ` el ${fecha(c.rechazado_en)}` : ""}
+            {c.rechazado_por_nombre ? ` por ${c.rechazado_por_nombre}` : ""}.
+          </p>
+          {c.motivo_rechazo && (
+            <p className="text-sm text-secondary">
+              <span className="font-medium text-primary">Motivo:</span> {c.motivo_rechazo}
+            </p>
+          )}
+        </Panel>
+      )}
 
       {/* Solo lectura (el socio, T27): qué le toca pagar y si está atrasado */}
       {!puedeOperar && c.estado === "pendiente" && (
@@ -404,6 +434,20 @@ export function DetalleCredito({
           procesando={procesando}
           onConfirmar={adelantar}
           onCancelar={() => setVerAdelanto(false)}
+        />
+      )}
+      {verRechazo && (
+        <RechazarSolicitudModal
+          cajaId={cajaId}
+          creditoId={c.id}
+          numero={c.numero}
+          nombreSocio={socio}
+          onCerrar={() => setVerRechazo(false)}
+          onRechazada={async () => {
+            setVerRechazo(false)
+            await actualizar()
+            toast("exito", `Solicitud ${numeroCredito(c.numero)} rechazada`)
+          }}
         />
       )}
       {verTabla && (

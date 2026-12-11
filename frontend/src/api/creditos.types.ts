@@ -1,6 +1,7 @@
 // src/api/creditos.types.ts
 // Los valores del enum estado_credito de la base
-export type EstadoCredito = "pendiente" | "activo" | "pagado" | "vencido"
+// "rechazado" (E9-T2, migración 032) es final: una solicitud que no se aprobó
+export type EstadoCredito = "pendiente" | "activo" | "pagado" | "vencido" | "rechazado"
 
 /** Cuotas vencidas sin pagar, calculadas al leer el crédito (T13). null si está al día */
 export interface MoraCredito {
@@ -27,6 +28,12 @@ export interface Credito {
   fecha_desembolso?: string | null
   fecha_vencimiento?: string | null
   aprobado_por?: string | null
+  /** Solo en una solicitud rechazada (E9-T2): fecha, quién y por qué */
+  rechazado_en?: string | null
+  rechazado_por?: string | null
+  motivo_rechazo?: string | null
+  /** El nombre de quien la rechazó; solo en el detalle, null si ya no comparte la caja */
+  rechazado_por_nombre?: string | null
   created_at?: string
   updated_at?: string
   socios?: {

@@ -205,7 +205,8 @@ function Creditos({
               clave: "saldo",
               encabezado: "Saldo",
               alinear: "derecha",
-              celda: (c) => moneda(c.saldo_pendiente),
+              // Una solicitud rechazada no es deuda (E9-T2)
+              celda: (c) => (c.estado === "rechazado" ? "—" : moneda(c.saldo_pendiente)),
             },
             {
               clave: "estado",
