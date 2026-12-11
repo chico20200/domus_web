@@ -56,8 +56,8 @@ begin
     (ajeno, 'ajeno.fecha@prueba.domus', 'authenticated', 'authenticated');
 
   perform pg_temp.como(coord);
-  caja := (public.crear_caja('Caja de fechas', 'Prueba', (vigente - interval '2 years')::date, 1, 12, 'prueba')->>'id')::uuid;
-  caja2 := (public.crear_caja('Caja sin periodo', 'Prueba', (vigente - interval '2 years')::date, 1, 12, 'prueba')->>'id')::uuid;
+  caja := (public.crear_caja('Caja de fechas', 'Caja creada para una prueba automática', (vigente - interval '2 years')::date, 1, 12, 'prueba')->>'id')::uuid;
+  caja2 := (public.crear_caja('Caja sin periodo', 'Caja creada para una prueba automática', (vigente - interval '2 years')::date, 1, 12, 'prueba')->>'id')::uuid;
   insert into public.socios (caja_id, cedula, nombre, apellido, fecha_ingreso)
   values (caja, '1710034065', 'Nueva', 'Socia', hoy) returning id into nuevo;
   insert into public.socios (caja_id, cedula, nombre, apellido, fecha_ingreso)

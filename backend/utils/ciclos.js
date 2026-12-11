@@ -22,10 +22,21 @@ function calcularCiclos(fechaFundacion, mesInicio, duracionMeses, hoy = new Date
   // Se comparan fechas YYYY-MM-DD, no instantes: el último día del ciclo
   // sigue siendo del ciclo hasta la medianoche
   const hoyISO = fechaLocal(hoy)
+  const fundISO = fechaLocal(fund)
 
   const ciclos = []
   let numero = 1
   let cursor = new Date(anioInicio, mesInicio - 1, 1)
+
+  // El ciclo 1 es el que contiene la fundación. Con ciclos de 12 meses el
+  // ancla ya lo cumple; con ciclos más cortos se avanza de ciclo en ciclo
+  // mientras el siguiente empiece en la fundación o antes. La cuadrícula no
+  // cambia: solo se descartan los ciclos que terminan antes de la fundación.
+  while (
+    fechaLocal(new Date(cursor.getFullYear(), cursor.getMonth() + duracionMeses, 1)) <= fundISO
+  ) {
+    cursor = new Date(cursor.getFullYear(), cursor.getMonth() + duracionMeses, 1)
+  }
 
   // Genera ciclos hasta pasar la fecha actual
   while (true) {

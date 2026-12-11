@@ -2,15 +2,21 @@ import { useState } from "react"
 import { Form } from "../../components/Form"
 import { Button } from "../../components/Button"
 import { TextField } from "../../components/TextField"
-import { TextareaField } from "../../components/TextareaField"
 import { SelectField } from "../../components/SelectField"
 import { ApiError } from "../../api/api.client"
 import { cajasService } from "../../api/cajas.service"
 import type { CreateCajaResponse } from "../../api/cajas.types"
 import { AYUDA_CICLO, DURACIONES, OPCIONES_MES, ejemploCiclo } from "../../lib/ciclo"
 import { hoyISO } from "../../lib/format"
+import {
+  limpiarDescripcionCaja,
+  limpiarNombreCaja,
+  validarDescripcionCaja,
+  validarNombreCaja,
+} from "../../lib/validacion"
 import { POLITICAS_VERSION } from "../../lib/politicas"
 import { PasoAsistente } from "./PasoAsistente"
+import { CamposDatosCaja } from "./CamposDatosCaja"
 import { AYUDA } from "../../lib/ayuda"
 
 /**
@@ -25,14 +31,6 @@ export interface DatosCaja {
   mesInicio: string
   duracion: string
 }
-
-/** Los mismos largos que valida el backend (POST /cajas) y la base (029) */
-const LARGO_NOMBRE = 80
-const MINIMO_DESCRIPCION = 20
-const LARGO_DESCRIPCION = 300
-
-/** La descripción como la guarda la base: sin espacios de más */
-const limpiarDescripcion = (texto: string) => texto.trim().replace(/\s+/g, " ")
 
 type Campo = "nombre" | "descripcion" | "fundacion"
 
@@ -55,13 +53,11 @@ export function PasoDatos({ datos, onCambiar, onCreada, onAtras }: Props) {
 
   function validar() {
     const e: Partial<Record<Campo, string>> = {}
-    if (!datos.nombre.trim()) e.nombre = "Escribe el nombre de la caja"
-    const descripcion = limpiarDescripcion(datos.descripcion)
-    if (!descripcion) {
-      e.descripcion = "Cuenta en una frase para quién es la caja y qué hace"
-    } else if (descripcion.length < MINIMO_DESCRIPCION) {
-      e.descripcion = `Cuenta en al menos ${MINIMO_DESCRIPCION} caracteres para quién es la caja y qué hace`
-    }
+    // La misma regla que el backend y la base (E9-T3, 034)
+    const errorNombre = validarNombreCaja(datos.nombre)
+    if (errorNombre) e.nombre = errorNombre
+    const errorDescripcion = validarDescripcionCaja(datos.descripcion)
+    if (errorDescripcion) e.descripcion = errorDescripcion
     if (!datos.fundacion) e.fundacion = "Indica la fecha en que se fundó la caja"
     else if (datos.fundacion > hoyISO()) {
       e.fundacion = "La fecha de fundación no puede ser posterior a hoy"
@@ -77,8 +73,8 @@ export function PasoDatos({ datos, onCambiar, onCreada, onAtras }: Props) {
     setCreando(true)
     try {
       const r = await cajasService.crear({
-        nombre: datos.nombre.trim(),
-        descripcion: limpiarDescripcion(datos.descripcion),
+        nombre: limpiarNombreCaja(datos.nombre),
+        descripcion: limpiarDescripcionCaja(datos.descripcion),
         fecha_fundacion: datos.fundacion,
         mes_inicio_ciclo: Number(datos.mesInicio),
         duracion_ciclo: Number(datos.duracion),
@@ -110,27 +106,11 @@ export function PasoDatos({ datos, onCambiar, onCreada, onAtras }: Props) {
           </>
         }
       >
-        <TextField
-          label="Nombre de la caja"
-          name="nombre"
-          value={datos.nombre}
-          onChange={(e) => cambiar("nombre", e.target.value)}
-          placeholder="Caja Comunitaria Norte"
-          maxLength={LARGO_NOMBRE}
-          error={errores.nombre}
-          required
-        />
-        <TextareaField
-          label="Descripción"
-          name="descripcion"
-          value={datos.descripcion}
-          onChange={(e) => cambiar("descripcion", e.target.value)}
-          placeholder="Caja de ahorro de las familias del barrio La Floresta"
-          hint={`Para quién es la caja y qué hace, en al menos ${MINIMO_DESCRIPCION} caracteres. La ven todos sus miembros al elegirla.`}
-          maxLength={LARGO_DESCRIPCION}
-          rows={2}
-          error={errores.descripcion}
-          required
+        {/* Los mismos campos que se editan después en Configuración (E9-T9) */}
+        <CamposDatosCaja
+          valores={datos}
+          onCambiar={cambiar}
+          errores={{ nombre: errores.nombre, descripcion: errores.descripcion }}
         />
         <TextField
           label="Fecha de fundación de la caja"

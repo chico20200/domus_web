@@ -7,6 +7,7 @@ import { Button } from "../../components/Button"
 import { TextField } from "../../components/TextField"
 import { CamposNombres } from "../../components/CamposNombres"
 import { CampoCedula, CampoTelefono } from "../../components/CamposDigitos"
+import { ApiError } from "../../api/api.client"
 import { sociosService } from "../../api/socios.service"
 import type { Socio } from "../../api/socios.types"
 import { fecha, hoyISO } from "../../lib/format"
@@ -135,7 +136,11 @@ export function SocioModal({ cajaId, socio, reactivar = false, onCerrar, onGuard
           : await sociosService.crear(cajaId, { ...datos, fecha_ingreso: form.fecha_ingreso })
       await onGuardado(res.socio)
     } catch (err) {
-      setErrorGeneral(err instanceof Error ? err.message : "No se pudo guardar la ficha")
+      // El backend dice de qué campo es el error cuando es de uno solo (E9-T4: teléfono)
+      const campo = err instanceof ApiError ? err.datos.campo : undefined
+      const mensaje = err instanceof Error ? err.message : "No se pudo guardar la ficha"
+      if (campo === "telefono" || campo === "direccion") setErrores({ [campo]: mensaje })
+      else setErrorGeneral(mensaje)
     } finally {
       setGuardando(false)
     }

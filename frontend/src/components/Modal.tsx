@@ -159,7 +159,9 @@ export function Modal({
       ].join(" ")}
     >
       {abierto && (
-        <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
+        // 2px: el borde del <dialog>. Sin descontarlo, un modal más alto que la ventana
+        // sobra por 2 px y el <dialog> muestra una segunda barra de desplazamiento (E9-T10)
+        <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col">
           <header
             className={`flex items-start justify-between gap-4 p-6 ${children ? "pb-4" : ""}`}
           >
@@ -180,7 +182,7 @@ export function Modal({
               type="button"
               onClick={onCerrar}
               aria-label="Cerrar"
-              className="-m-2 rounded-lg p-2 text-muted transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"
+              className="-m-2 rounded-lg p-2 text-muted max-md:-m-3 max-md:p-3 transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"
             >
               <X size={16} aria-hidden="true" />
             </button>

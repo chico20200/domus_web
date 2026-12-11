@@ -10,6 +10,7 @@ import { Button } from "../components/Button"
 import { ApiError } from "../api/api.client"
 import { conPunto } from "../lib/texto"
 import { ReenviarConfirmacion } from "./acceso/ReenviarConfirmacion"
+import { AvisoSinCuenta } from "./acceso/AvisoSinCuenta"
 
 /**
  * Iniciar sesión (HU-A02). Una cuenta sin activar no entra (HU-A01): el enlace del correo
@@ -175,16 +176,7 @@ export default function LoginPage() {
         />
       </Form>
       {sinConfirmar && <ReenviarConfirmacion email={sinConfirmar} />}
-      {sinCuenta && (
-        <div className="rounded-lg bg-surface-2 p-4 text-sm text-primary">
-          <p>
-            ¿Es tu primera vez en DOMUS?{" "}
-            <EnlaceAcceso a="/register" estado={{ email: sinCuenta }}>
-              Crea una cuenta con este correo
-            </EnlaceAcceso>
-          </p>
-        </div>
-      )}
+      {sinCuenta && <AvisoSinCuenta email={sinCuenta} />}
     </PaginaAcceso>
   )
 }

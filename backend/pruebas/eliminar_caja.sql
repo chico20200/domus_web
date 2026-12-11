@@ -57,8 +57,8 @@ begin
     (coord, 'coord.elim@prueba.domus', 'authenticated', 'authenticated'),
     (tes, 'tes.elim@prueba.domus', 'authenticated', 'authenticated');
   perform pg_temp.como(coord);
-  caja := (public.crear_caja('Caja de cierre', 'Prueba', '2024-01-01', 1, 12, 'prueba')->>'id')::uuid;
-  otra := (public.crear_caja('Caja bloqueada', 'Prueba', '2024-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  caja := (public.crear_caja('Caja de cierre', 'Caja creada para una prueba automática', '2024-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  otra := (public.crear_caja('Caja bloqueada', 'Caja creada para una prueba automática', '2024-01-01', 1, 12, 'prueba')->>'id')::uuid;
 
   perform set_config('role', 'postgres', true);
   insert into public.miembros_caja (caja_id, user_id, rol, activo) values (caja, tes, 'tesorero', true);

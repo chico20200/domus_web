@@ -65,6 +65,17 @@ export const creditosService = {
     })
   },
 
+  /** Rechaza una solicitud pendiente con un motivo de 10 a 300 caracteres (E9-T2) */
+  async rechazar(
+    cajaId: string,
+    creditoId: string,
+    motivo: string,
+  ): Promise<CreateCreditoResponse> {
+    return apiClient.put<CreateCreditoResponse>(`/cajas/${cajaId}/creditos/${creditoId}/rechazar`, {
+      motivo,
+    })
+  },
+
   async cambiarEstado(
     cajaId: string,
     creditoId: string,

@@ -1,4 +1,5 @@
--- Prueba de las reglas de los datos en la base (Etapa 6, T8; migración 005).
+-- Prueba de las reglas de los datos en la base (Etapa 6, T8; migración 005; teléfono del
+-- perfil desde la 035, E9-T4).
 --
 -- QUÉ HACE: crea dentro de una transacción una caja con su tesorero, y se hace pasar por
 -- él para escribir directo en las tablas, como podría hacerlo alguien con su token y la
@@ -49,6 +50,15 @@ exception when others then
   return sqlstate;
 end $$;
 
+-- Lo mismo con el mensaje: "DM400 el mensaje" (E9-T4)
+create function pg_temp.mensaje_de(p_sql text) returns text language plpgsql as $$
+begin
+  execute p_sql;
+  return 'sin error';
+exception when others then
+  return sqlstate || ' ' || sqlerrm;
+end $$;
+
 create function pg_temp.anotar(p_caso text, p_ok boolean, p_detalle text) returns void
 language sql as $$ insert into resultados (caso, ok, detalle) values (p_caso, p_ok, p_detalle) $$;
 
@@ -78,7 +88,7 @@ begin
     coalesce((select nombre from public.profiles where id = 'd0000000-0000-4000-8000-00000000000b'), 'sin perfil'));
 
   perform pg_temp.como(tes);
-  v := public.crear_caja('Caja de validación', 'Prueba de reglas', '2025-01-01', 1, 12, 'prueba');
+  v := public.crear_caja('Caja de validación', 'Caja creada para probar las reglas', '2025-01-01', 1, 12, 'prueba');
   caja := (v->>'id')::uuid;
   insert into public.socios (caja_id, cedula, nombre, apellido)
   values (caja, '1710034065', 'Sofía', 'Andrade') returning id into ficha;
@@ -241,6 +251,21 @@ begin
   perform pg_temp.anotar('Perfil: borrar los apellidos ya escritos: rechazado', e = 'DM400', e);
   e := pg_temp.error_de(format('update public.profiles set created_at = now() where id = %L', i.tes));
   perform pg_temp.anotar('Perfil: otras columnas no se editan', e = '42501', e);
+  -- Desde 035 (E9-T4): el teléfono del perfil con la regla y el mensaje de la ficha
+  e := pg_temp.mensaje_de(format('update public.profiles set telefono = ''022345678'' where id = %L', i.tes));
+  t := (select telefono from public.profiles where id = i.tes);
+  perform pg_temp.anotar('Perfil con un fijo de 9 dígitos (02…): aceptado', e = 'sin error' and t = '022345678', e || ' → ' || coalesce(t, 'nada'));
+  e := pg_temp.mensaje_de(format('update public.profiles set telefono = ''0991234567'' where id = %L', i.tes));
+  perform pg_temp.anotar('Perfil con un celular 09 de 10 dígitos: aceptado', e = 'sin error', e);
+  e := pg_temp.mensaje_de(format('update public.profiles set telefono = ''1234567890'' where id = %L', i.tes));
+  perform pg_temp.anotar('Perfil con 10 dígitos que no empiezan en 0: rechazado con el mensaje de la ficha',
+    e = 'DM400 Usa un celular de 10 dígitos (09…) o un fijo de 9 con el código de provincia', e);
+  e := pg_temp.mensaje_de(format('update public.profiles set telefono = ''0812345678'' where id = %L', i.tes));
+  perform pg_temp.anotar('Perfil con 10 dígitos que empiezan en 08: rechazado con el mensaje de la ficha',
+    e = 'DM400 Usa un celular de 10 dígitos (09…) o un fijo de 9 con el código de provincia', e);
+  e := pg_temp.mensaje_de(format('update public.profiles set telefono = '''' where id = %L', i.tes));
+  t := (select telefono from public.profiles where id = i.tes);
+  perform pg_temp.anotar('Perfil: vaciar el teléfono sigue permitido', e = 'sin error' and t = '', e || ' → ' || coalesce(t, 'nada'));
 
   -- Número de crédito por caja (007)
   n := (select numero from public.creditos where id = i.credito);
@@ -251,7 +276,7 @@ begin
   perform pg_temp.anotar('Número: el siguiente de la caja aunque se pida otro', n::text = t, n || ' (esperado ' || t || ')');
   e := pg_temp.error_de(format('update public.creditos set numero = 7 where id = %L', i.credito));
   perform pg_temp.anotar('Número: no se cambia después', e = '42501', e);
-  t := public.crear_caja('Otra caja de validación', 'Prueba', '2025-01-01', 1, 12, 'prueba')->>'id';
+  t := public.crear_caja('Otra caja de validación', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba')->>'id';
   insert into public.socios (caja_id, cedula, nombre, apellido)
   values (t::uuid, '1104680135', 'Pedro', 'Loja') returning id into e;
   insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses)

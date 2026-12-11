@@ -6,14 +6,15 @@ import { coincideSocio } from "./texto"
 /**
  * Etiqueta y tono de Badge de cada estado de crédito. Un solo lugar para Créditos, Pagos
  * y el Dashboard. Son los estados de la base; el tono sigue el significado de Badge:
- * pendiente pide atención, activo está al día, vencido es un problema, pagado ya no
- * tiene carga.
+ * pendiente pide atención, activo está al día, vencido es un problema, pagado y
+ * rechazado ya no tienen carga.
  */
 export const ESTADO_CREDITO: Record<EstadoCredito, { etiqueta: string; tono: BadgeTono }> = {
   pendiente: { etiqueta: "Pendiente", tono: "alerta" },
   activo: { etiqueta: "Activo", tono: "ok" },
   pagado: { etiqueta: "Pagado", tono: "neutral" },
   vencido: { etiqueta: "Vencido", tono: "destructivo" },
+  rechazado: { etiqueta: "Rechazada", tono: "neutral" },
 }
 
 /** Activos y vencidos: desembolsados, sin terminar de pagar y los únicos que reciben pagos */

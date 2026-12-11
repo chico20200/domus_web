@@ -55,7 +55,7 @@ begin
     (tes, 'tes.importa@prueba.domus', 'authenticated', 'authenticated'),
     (socio_u, 'socio.importa@prueba.domus', 'authenticated', 'authenticated');
   perform pg_temp.como(coord);
-  caja := (public.crear_caja('Caja de importación', 'Prueba', '2024-01-01', 1, 12, 'prueba')->>'id')::uuid;
+  caja := (public.crear_caja('Caja de importación', 'Caja creada para una prueba automática', '2024-01-01', 1, 12, 'prueba')->>'id')::uuid;
   perform set_config('role', 'postgres', true);
   insert into public.miembros_caja (caja_id, user_id, rol, activo) values
     (caja, tes, 'tesorero', true), (caja, socio_u, 'socio', true);

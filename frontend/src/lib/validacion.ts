@@ -40,9 +40,10 @@ export function validarCedula(valor: string): string {
 }
 
 /**
- * Teléfono opcional de la ficha: celular de 10 dígitos (09…) o fijo de 9 con el código de
- * provincia (02…07). Desde la migración 028 ya no se acepta la forma con +593: el campo
- * admite solo dígitos, hasta 10.
+ * Teléfono opcional de la ficha y del perfil: celular de 10 dígitos (09…) o fijo de 9 con
+ * el código de provincia (02…07). Desde la migración 028 ya no se acepta la forma con
+ * +593: el campo admite solo dígitos, hasta 10. Desde E9-T4 el perfil usa la misma regla
+ * (C-07): la validan también el backend (errorTelefono) y la base (028 y 035).
  */
 export function validarTelefono(valor: string): string {
   const t = soloDigitos(valor)
@@ -106,11 +107,57 @@ export function filtrarNombres(valor: string) {
   return valor.replace(/[^\p{L}' -]/gu, "")
 }
 
-/** Teléfono del perfil (HU016): opcional, y si se escribe, exactamente 10 dígitos */
-export function validarTelefonoPerfil(valor: string): string {
-  const t = soloDigitos(valor)
-  if (!t) return ""
-  return /^\d{10}$/.test(t) ? "" : "El teléfono tiene exactamente 10 dígitos"
+/**
+ * Nombre de la caja (HU004, E9-T3): de 3 a 80 caracteres con letras (con tildes y ñ),
+ * números del 0 al 9, espacios, punto, guion, apóstrofo, º, ° y &, y al menos 3 letras o
+ * números. La misma regla, en el mismo orden y con los mismos mensajes, validan el backend
+ * (backend/utils/validacion.js, errorNombreCaja) y la base (private.validar_caja, 034).
+ */
+export function validarNombreCaja(valor: string): string {
+  const n = limpiarNombreCaja(valor)
+  if (!n) return "Escribe el nombre de la caja"
+  // Se cuentan caracteres, como length en la base
+  const largo = [...n].length
+  if (largo < 3 || largo > 80) return "El nombre tiene de 3 a 80 caracteres"
+  if (!/^[\p{L}0-9 .'º°&-]+$/u.test(n)) {
+    return "El nombre lleva letras, números, espacios, punto, guion, apóstrofo, º, ° o &"
+  }
+  // º cuenta como letra en JavaScript y en la base: se descuenta a mano
+  if ((n.match(/[\p{L}0-9]/gu) ?? []).filter((c) => c !== "º").length < 3) {
+    return "El nombre lleva al menos 3 letras o números"
+  }
+  return ""
+}
+
+/**
+ * El nombre como lo guarda la base: tildes en su forma compuesta (NFC), sin espacios en
+ * los extremos y uno solo entre palabras
+ */
+export function limpiarNombreCaja(valor: string) {
+  return valor.normalize("NFC").trim().replace(/\s+/g, " ")
+}
+
+/** Largos de la descripción de la caja: los mismos del backend y de la base (029) */
+export const MINIMO_DESCRIPCION_CAJA = 20
+export const LARGO_DESCRIPCION_CAJA = 300
+
+/** La descripción como la guarda la base: forma compuesta y sin espacios de más */
+export function limpiarDescripcionCaja(valor: string) {
+  return valor.normalize("NFC").trim().replace(/\s+/g, " ")
+}
+
+/** Descripción de la caja (029): de 20 a 300 caracteres. Mismos mensajes que el backend */
+export function validarDescripcionCaja(valor: string): string {
+  const d = limpiarDescripcionCaja(valor)
+  if (!d) return "Cuenta en una frase para quién es la caja y qué hace"
+  const largo = [...d].length
+  if (largo < MINIMO_DESCRIPCION_CAJA) {
+    return `Cuenta en al menos ${MINIMO_DESCRIPCION_CAJA} caracteres para quién es la caja y qué hace`
+  }
+  if (largo > LARGO_DESCRIPCION_CAJA) {
+    return `La descripción tiene hasta ${LARGO_DESCRIPCION_CAJA} caracteres`
+  }
+  return ""
 }
 
 /**

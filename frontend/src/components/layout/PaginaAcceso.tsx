@@ -67,7 +67,7 @@ export function EnlaceAcceso({
     <Link
       to={a}
       state={estado}
-      className="rounded-sm font-medium text-accion-texto hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      className="rounded-sm font-medium text-accion-texto hover:underline max-md:py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       {children}
     </Link>

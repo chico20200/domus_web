@@ -37,12 +37,14 @@ export function PaginaSinMenu({
   const { isDark, toggleTheme } = useTheme()
   return (
     <div className="min-h-screen bg-base">
-      <header className="flex h-14 items-center justify-between gap-4 border-b border-base bg-surface px-6">
+      {/* Bajo 640 px (E9-T10) el nombre DOMUS queda solo para el lector de pantalla y los
+          botones no parten su texto, para que "Administración" o "Mis cajas" quepan a 360 px */}
+      <header className="flex h-14 items-center justify-between gap-2 border-b border-base bg-surface px-4 sm:gap-4 md:px-6">
         <div className="flex items-center gap-3">
           <img src="/logo_domus.png" alt="" className="size-8" />
-          <span className="font-semibold text-primary">DOMUS</span>
+          <span className="font-semibold text-primary max-sm:sr-only">DOMUS</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 whitespace-nowrap">
           {acciones}
           <BotonIcono
             icono={isDark ? Sun : Moon}

@@ -28,8 +28,11 @@ export const authService = {
   },
 
   // POST /api/auth/resend-confirmation
-  async resendConfirmation(email: string): Promise<MessageResponse> {
-    return apiClient.post<MessageResponse>("/auth/resend-confirmation", { email })
+  // `enviado`: el backend sabe que la cuenta está sin confirmar y el enlace salió (E9-T5)
+  async resendConfirmation(email: string): Promise<MessageResponse & { enviado?: boolean }> {
+    return apiClient.post<MessageResponse & { enviado?: boolean }>("/auth/resend-confirmation", {
+      email,
+    })
   },
 
   // POST /api/auth/confirm  (enlace del correo de registro, Etapa 8, T12)

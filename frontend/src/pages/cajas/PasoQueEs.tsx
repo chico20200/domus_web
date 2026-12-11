@@ -53,7 +53,7 @@ export function PasoQueEs({ onContinuar, onCancelar }: Props) {
         invitación y{" "}
         <Link
           to="/cajas?unirse"
-          className="font-medium text-accion-texto underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+          className="font-medium text-accion-texto underline-offset-2 hover:underline max-md:py-3 focus-visible:outline-2 focus-visible:outline-focus"
         >
           únete con el código
         </Link>

@@ -1,6 +1,7 @@
 // backend/routes/profile.routes.js
 const express = require("express")
 const { responderError } = require("../utils/errores")
+const { errorTelefono, soloDigitos } = require("../utils/validacion")
 const { leerFoto, subirFoto, quitarFoto, enlace } = require("../utils/fotos")
 const router = express.Router()
 const verifyToken = require("../middlewares/auth.middleware")
@@ -55,7 +56,23 @@ router.put("/me", async (req, res) => {
   const updates = {}
   if (nombres !== undefined) updates.nombres = nombres
   if (apellidos !== undefined) updates.apellidos = apellidos
-  if (telefono !== undefined) updates.telefono = telefono
+  if (telefono !== undefined) {
+    // La regla de la ficha (E9-T4, C-07). Como la base, solo si cambió: un teléfono de
+    // antes que no la cumple no impide cambiar los nombres
+    const problema = errorTelefono(telefono)
+    if (problema) {
+      const { data: actual, error: errorLeer } = await req.db
+        .from("profiles")
+        .select("telefono")
+        .eq("id", userId)
+        .maybeSingle()
+      if (errorLeer) return responderError(res, errorLeer)
+      const igual =
+        typeof telefono === "string" && soloDigitos(telefono) === soloDigitos(actual?.telefono)
+      if (!igual) return res.status(400).json({ error: problema, campo: "telefono" })
+    }
+    updates.telefono = soloDigitos(telefono)
+  }
 
   if (Object.keys(updates).length === 0) {
     return res.status(400).json({ error: "No se enviaron campos para actualizar" })
@@ -68,7 +85,7 @@ router.put("/me", async (req, res) => {
     .select("id, nombres, apellidos, nombre, telefono, foto")
     .single()
 
-  // Nombres, apellidos y teléfono los valida la base (migraciones 005 y 027) y responde 400
+  // Nombres y apellidos los valida la base (027) y responde 400; el teléfono, también (035)
   if (error) return responderError(res, error)
 
   const { foto, ...perfil } = data

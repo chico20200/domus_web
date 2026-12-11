@@ -73,14 +73,24 @@ Con el token de la persona y la clave pública se puede hablar directo con Supab
 
 - Saldos, movimientos y pagos solo cambian con `registrar_movimiento` y `registrar_pago_credito`. Nadie escribe a mano un saldo, un movimiento ni un pago, y nadie borra filas.
 - Fichas: cédula ecuatoriana válida, teléfono y correo con forma correcta. Se guardan solo los dígitos. Desde la `028`, nombres y apellidos de 3 a 60 letras (como el perfil), teléfono de hasta 10 dígitos (celular `09…` o fijo de 9; sin `+593`) y dirección opcional que, si se escribe, tiene al menos 5 caracteres y 3 letras. Cada dato se revisa solo si se inserta o cambia: una ficha antigua se puede editar sin tocar lo que no cumple.
-- Créditos: monto mayor a 0, tasa anual de 0,01 % a 100 %, plazo de 1 a 120 meses. La base calcula el total, la cuota y el saldo, y la solicitud nace `pendiente`. Cambios de estado permitidos: `pendiente → activo` (al aprobar, con fechas) y `activo ↔ vencido`. `pagado` lo pone el último pago.
+- Créditos: monto mayor a 0, tasa anual de 0,01 % a 100 %, plazo de 1 a 120 meses. La base calcula el total, la cuota y el saldo, y la solicitud nace `pendiente`. Cambios de estado permitidos: `pendiente → activo` (al aprobar, con fechas), `activo ↔ vencido` y, desde la `033`, `pendiente → rechazado` (solo con `rechazar_solicitud_credito`, con motivo). `pagado` lo pone el último pago. `rechazado` es final: no cambia de estado ni recibe pagos.
 - Cuentas: nacen activas y en 0. Solo se cierran con saldo 0.
-- Perfil: nombres y apellidos por separado, cada uno de 3 a 60 letras (`027`; el nombre completo lo arma la base y no se escribe), teléfono de 10 dígitos. La foto la pone `poner_foto_perfil` (`012`).
-- Cajas: desde la `029`, descripción de 20 a 300 caracteres, sin espacios de más. Se revisa al crear la caja o al cambiar la descripción: una caja antigua con descripción corta se edita sin tocarla.
+- Perfil: nombres y apellidos por separado, cada uno de 3 a 60 letras (`027`; el nombre completo lo arma la base y no se escribe). Desde la `035` (E9-T4), el teléfono con la regla y el mensaje de la ficha (celular de 10 dígitos que empieza en `09` o fijo de 9 con el código de provincia (`02`–`07`); vacío está permitido); se revisa solo si cambia. La foto la pone `poner_foto_perfil` (`012`).
+- Cuentas: `existe_cuenta` (`030`) y `estado_correo` (`036`, E9-T5: `'sin_cuenta'`, `'pendiente'` o `'confirmada'`) leen `auth.users` para las pantallas de acceso. Son `security definer` y solo las ejecuta la clave de servicio: con la clave pública o un token de usuario responden 42501.
+- Cajas: desde la `029`, descripción de 20 a 300 caracteres, sin espacios de más. Desde la `034`, el nombre de 3 a 80 caracteres con letras (con tildes y ñ), números del 0 al 9, espacios, punto, guion, apóstrofo, `º`, `°` y `&`, y al menos 3 letras o números ("---" o "º°&" no pasan; "123" sí). Se quitan los espacios de los extremos, se juntan los repetidos y las tildes se guardan compuestas (NFC); los mensajes son los mismos del formulario y del backend. Cada dato se revisa al crear la caja o al cambiarlo: una caja antigua con un nombre o una descripción que no cumplen se edita sin tocarlos.
 
 Una regla incumplida responde `400` con el mismo mensaje del formulario. El backend revisa antes lo que la base no ve, como los tres decimales (una columna `numeric(12,2)` los redondea sin avisar) o un plazo con decimales.
 
 El prepago (en pantalla, "pago adelantado") solo se acepta con el crédito al día; ver "Pago adelantado por monto". El abono sí se acepta en un crédito `vencido`.
+
+### Rechazo de solicitudes de crédito (E9-T2, migraciones 032 y 033)
+
+- `032` agrega el valor `rechazado` al enum `estado_credito` (va sola: un valor nuevo de un enum no se usa en la misma transacción que lo crea).
+- `033` agrega a `creditos` las columnas `rechazado_en` (fecha de Ecuador), `rechazado_por` y `motivo_rechazo`. Nadie las escribe a mano: `authenticated` no tiene permiso sobre ellas.
+- `public.rechazar_solicitud_credito(p_caja, p_credito, p_motivo)`, todo o nada: exige el rol tesorero (o coordinador), la caja operable, que el crédito sea de la caja y esté `pendiente`, y un motivo de 10 a 300 caracteres sin contar los espacios de los extremos.
+- El trigger `validar_credito` revisa lo mismo para cualquiera, también dentro de las funciones con permisos propios: solo `pendiente → rechazado`, con motivo, fecha y quién; una rechazada no vuelve a ningún estado y su rechazo no se cambia.
+- La rechazada conserva su número. No cuenta como deuda ni como pendiente en ningún lado (resumen, Reportes, campana, panel del administrador, salida) y no impide eliminar la caja: `requisitos_eliminar_caja` solo cuenta las `pendiente`, `activo` y `vencido`.
+- El socio dueño ve la fecha y el motivo (el RLS de `creditos` ya le deja ver lo suyo); los demás socios no ven la fila.
 
 ### Fondos de caja (T18, migración 014)
 
@@ -147,13 +157,14 @@ Las pruebas `backend/pruebas/aislamiento.sql` y `backend/pruebas/validacion.sql`
 
 ### POST /api/auth/register
 
-Crea un usuario nuevo en Supabase Auth. Con "Confirm email" activado en Supabase, la cuenta no entra hasta abrir el enlace del correo, que vuelve a `${FRONTEND_URL}/login`. Si el correo ya tenía cuenta, la respuesta es la misma (no se revela qué correos están registrados).
+Crea un usuario nuevo en Supabase Auth. Con "Confirm email" activado en Supabase, la cuenta no entra hasta abrir el enlace del correo, que vuelve a `${FRONTEND_URL}/login`. Si el correo ya tiene una cuenta confirmada responde 409 (desde el 3 dic, por decisión del usuario; ver abajo).
 
 - Auth: No
 - Body: `{ email, password, nombres, apellidos }`. La contraseña: al menos 8 caracteres, con letras y números (`utils/contrasena.js`). Nombres y apellidos (Etapa 8, T1): obligatorios, solo letras, espacios, apóstrofo y guion, de 3 a 60 caracteres cada uno (`utils/nombres.js`); van en los metadatos de `signUp` y `handle_new_user` los copia al perfil (migración `027`)
 - 201: `{ message, confirmacion_pendiente, user: { id, email } }`; `confirmacion_pendiente` es `true` cuando no se abrió sesión y hay que confirmar el correo
 - 429: `{ error }` si Supabase limita el envío de correos
-- 400: `{ error, campo? }` si faltan campos, los nombres o apellidos no cumplen la regla (`campo: "nombres"` o `"apellidos"`), la contraseña no cumple la política (`campo: "password"`) o Supabase rechaza el registro
+- 503: `{ error }` si el servidor de correo no pudo enviar el enlace (Supabase deshace la cuenta)
+- 400: `{ error, campo? }` si faltan campos, los nombres o apellidos no cumplen la regla (`campo: "nombres"` o `"apellidos"`), la contraseña no cumple la política (`campo: "password"`) o Supabase rechaza el registro por otra causa: entonces el mensaje es general y en español ("No pudimos crear la cuenta…"), y el texto de Supabase queda en el registro del servidor (E9-T5)
 - 409: `{ error: 'Ya existe una cuenta con este correo', campo: 'email', codigo: 'correo_registrado' }` si el correo ya tiene una cuenta confirmada (Supabase no envía nada en ese caso). Con una cuenta sin confirmar responde 201 y llega otro enlace.
 
 ### POST /api/auth/login
@@ -170,13 +181,16 @@ Inicia sesión y devuelve el JWT de sesión.
 
 ### POST /api/auth/resend-confirmation
 
-Reenvía el correo de confirmación de registro (el enlace vuelve a `${FRONTEND_URL}/login`).
+Reenvía el correo de confirmación de registro (el enlace vuelve a `${FRONTEND_URL}/login`). Desde E9-T5 (C-01, opción A) dice en qué estado está el correo, con la función `estado_correo` (migración `036`, solo con la clave de servicio).
 
 - Auth: No
 - Body: `{ email }`
-- 200: `{ message }` siempre que no se pase el límite, exista o no una cuenta sin confirmar con ese correo (no revela qué correos tienen cuenta; Etapa 8, T10)
-- 400: `{ error }` sin correo
+- 200: `{ message: 'Te enviamos otro enlace', enviado: true }` si la cuenta está sin confirmar y el enlace salió. Si la consulta del estado falla, se intenta el envío y responde `{ message, enviado: false }`, sin afirmar que salió
+- 400: `{ error }` sin correo, o "No pudimos enviarte el correo. Revisa el correo y vuelve a intentarlo" si Supabase rechaza el envío por otra causa
+- 404: `{ error: 'No hay ninguna cuenta con este correo', campo: 'email', codigo: 'correo_sin_cuenta' }`
+- 409: `{ error: 'Este correo ya está confirmado. Inicia sesión', codigo: 'correo_confirmado' }`, sin llamar a Supabase
 - 429: `{ error }` si se pidieron demasiados correos seguidos
+- 503: `{ error }` si el servidor de correo no pudo enviarlo
 
 ### POST /api/auth/confirm
 
@@ -201,12 +215,15 @@ Pone una contraseña nueva con el `token_hash` del correo de recuperación (Etap
 
 ### POST /api/auth/forgot-password
 
-Envía correo de recuperación de contraseña (redirige a `${FRONTEND_URL}/reset-password`).
+Envía el correo para cambiar la contraseña (el enlace lleva a `${FRONTEND_URL}/reset-password`). Desde E9-T5 (C-01, opción A) dice si el correo no tiene cuenta, con `estado_correo` (migración `036`); si esa consulta falla, se intenta el envío igual. Nunca devuelve el texto de Supabase: queda en el registro del servidor.
 
 - Auth: No
 - Body: `{ email }`
-- 200: `{ message }`
-- 400: `{ error }`
+- 200: `{ message: 'Correo de recuperación enviado' }`
+- 400: `{ error }` sin correo, o "No pudimos enviarte el correo. Revisa el correo y vuelve a intentarlo" si Supabase lo rechaza por otra causa
+- 404: `{ error: 'No hay ninguna cuenta con este correo', campo: 'email', codigo: 'correo_sin_cuenta' }`; no se envía nada
+- 429: `{ error }` si se pidieron demasiados correos seguidos
+- 503: `{ error: 'No pudimos enviarte el correo. Intenta de nuevo en unos minutos' }` si el servidor de correo falló
 
 ### POST /api/auth/update-password
 
@@ -215,8 +232,8 @@ Actualiza la contraseña del usuario autenticado (requiere token, incluyendo el 
 - Auth: Sí (Bearer token)
 - Body: `{ password }` (al menos 8 caracteres, con letras y números)
 - 200: `{ message }`
-- 400: `{ error, campo? }` si la contraseña no cumple la política (`campo: "password"`) o Supabase rechaza el cambio
-- 401: `{ error }` si la sesión no pudo establecerse
+- 400: `{ error, campo? }` si la contraseña no cumple la política o es igual a la actual (`campo: "password"`), o "No se pudo cambiar la contraseña. Vuelve a intentarlo" si Supabase rechaza el cambio por otra causa (su texto queda en el registro del servidor, E9-T5)
+- 401: `{ error: 'Tu sesión expiró. Vuelve a iniciar sesión' }` si la sesión no pudo establecerse
 
 ### POST /api/auth/change-password
 
@@ -249,8 +266,9 @@ Devuelve el perfil del usuario autenticado, el estado de su cuenta y si administ
 Actualiza el perfil propio.
 
 - Body (al menos uno): `{ nombres?, apellidos?, telefono? }`. La foto va por `PUT /me/foto`; un `foto_url` o un `nombre` en el cuerpo se ignoran.
+  - `telefono`: la misma regla de la ficha (E9-T4): celular de 10 dígitos que empieza en `09` o fijo de 9 con el código de provincia (`02`–`07`); vacío está permitido. Se guarda solo con dígitos. Como en la base, se revisa solo si cambia: un teléfono de antes que no cumple no impide cambiar los nombres.
 - 200: `{ message, profile }`
-- 400: `{ error }` si no se envía ningún campo, o si los nombres, los apellidos o el teléfono no son válidos (lo dice la base)
+- 400: `{ error, campo: "telefono" }` si el teléfono no cumple la regla ("Usa un celular de 10 dígitos (09…) o un fijo de 9 con el código de provincia"); `{ error }` si no se envía ningún campo o si los nombres o los apellidos no son válidos (lo dice la base)
 
 ### PUT /api/profiles/me/foto · DELETE /api/profiles/me/foto
 
@@ -276,7 +294,7 @@ Lista las cajas a las que pertenece el usuario, junto con su rol en cada una. In
 - `politicas_aceptadas`: si aceptó la versión vigente de las políticas de esa caja (HU-S04).
 - `foto_url`: enlace firmado de la foto de la caja, válido por una hora, o `null` (T17). Todos los enlaces se firman en una sola llamada.
 
-### GET /api/cajas/:cajaId/foto · PUT · DELETE
+### GET /api/cajas/:cajaId/foto · PUT /api/cajas/:cajaId/foto · DELETE /api/cajas/:cajaId/foto
 
 La foto de la caja (T17).
 
@@ -293,7 +311,7 @@ Se guarda en el bucket privado `cajas`, en `{caja}/{uuid}.jpg`. `poner_foto_caja
 Crea una caja con su periodo (asistente `/cajas/nueva`). El creador queda registrado como `coordinador` y se guarda su aceptación de las políticas de uso en `aceptaciones_politicas` (migración `002`).
 
 - Body: `{ nombre, descripcion, fecha_fundacion, mes_inicio_ciclo, duracion_ciclo?, politicas_version }`
-  - `nombre`: obligatorio, hasta 80 caracteres (se quitan espacios de más). `descripcion`: obligatoria, de 20 a 300 caracteres (Etapa 8, T7; también la revisa la base, migración `029`).
+  - `nombre`: obligatorio, de 3 a 80 caracteres con letras (con tildes y ñ), números del 0 al 9, espacios, punto, guion, apóstrofo, `º`, `°` y `&`, y al menos 3 letras o números ("---" o "º°&" no pasan; "123" sí). Se quitan los espacios de los extremos, se juntan los repetidos y las tildes se guardan compuestas (NFC). La misma regla y los mismos mensajes en el formulario, aquí y en la base (E9-T3, migración `034`). `descripcion`: obligatoria, de 20 a 300 caracteres (Etapa 8, T7; también la revisa la base, migración `029`).
   - `fecha_fundacion`: `AAAA-MM-DD`, no posterior a hoy. `mes_inicio_ciclo`: entero 1–12. `duracion_ciclo`: entero 1–24, 12 si no se envía. Misma validación que `PUT /configuracion-ciclo`.
   - `politicas_version`: la versión de las políticas que se aceptó; tiene que ser la vigente (`utils/politicas.js`).
 - 201: `{ message, caja: { id, nombre, descripcion, fecha_fundacion, mes_inicio_ciclo, duracion_ciclo, rol }, ciclo_actual }`
@@ -318,13 +336,14 @@ Devuelve el detalle de la caja, el rol del usuario y un resumen de indicadores (
 
 ### PUT /api/cajas/:cajaId
 
-Edita nombre/descripción de la caja.
+Edita el nombre, la descripción o los dos. Lo usa Configuración → "Editar nombre y descripción" (E9-T9), que solo ve el coordinador de una caja activa y envía solo lo que cambió. Cada dato se revisa solo si se envía: una caja con un nombre o una descripción antiguos que no cumplen la regla puede cambiar el otro sin tocarlos.
 
 - Rol mínimo: `coordinador`
-- Body (al menos uno): `{ nombre?, descripcion? }`
+- Body (al menos uno): `{ nombre?, descripcion? }`. `nombre` con la regla de `POST /cajas` (un nombre vacío se rechaza, no se ignora); `descripcion` de 20 a 300 caracteres. Los dos se limpian como en `POST /cajas`
 - 200: `{ message, caja }`
-- 400: `{ error }` si no se envían campos, o si la descripción nueva no tiene de 20 a 300 caracteres (lo dice la base, migración `029`)
-- 403: `{ error: 'Tu rol no permite esta acción' }`
+- 400: `{ error, campo }` con `campo` `nombre` o `descripcion`; `{ error }` si no se envía ningún campo. Si la base rechaza el dato (029 o 034), su mensaje también va con su `campo`
+- 403: `{ error: 'Tu rol no permite esta acción en esta caja' }`
+- 409: `{ error: 'La caja no admite cambios' }` en una caja bloqueada o eliminada (el RLS de la `004` tampoco deja cambiarla)
 
 ### GET /api/cajas/:cajaId/configuracion-credito
 
@@ -368,6 +387,32 @@ Elimina la caja (Etapa 7, T9; `eliminar_caja`, migración `024`). No borra nada:
 - 400: falta el nombre o no coincide.
 - 409: queda algún socio activo, crédito pendiente o en curso, ahorro o fondo con saldo (el mensaje dice cuál); la caja ya está eliminada o la bloqueó la administración de DOMUS.
 
+### GET /api/cajas/:cajaId/ciclos
+
+Los ciclos de la caja desde su fundación hasta el actual, calculados al leer (`utils/ciclos.js`); no se guardan. **El ciclo 1 es el que contiene la fecha de fundación**, con cualquier duración (E9-T1): la cuadrícula arranca en el mes de inicio y se descartan los ciclos que terminan antes de la fundación.
+
+- Permiso `caja.ver` (todo miembro)
+- 200: `{ configurado: true, config: { fecha_fundacion, mes_inicio_ciclo, duracion_ciclo }, ciclos, ciclo_actual }`. Cada ciclo: `{ numero, inicio, fin, meses: ['AAAA-MM', …], label, cerrado, actual }`; `label` como `"abr 2026 – mar 2027"`. `ciclo_actual` es el que contiene hoy
+- 200 sin periodo: `{ configurado: false, ciclos: [], ciclo_actual: null, mensaje: 'El periodo de la caja aún no está configurado' }`
+- 404: `{ error: 'Caja no encontrada' }`
+
+### PUT /api/cajas/:cajaId/configuracion-ciclo
+
+Fija el periodo de la caja (HU-C03): fecha de fundación, mes en que empieza cada ciclo y duración. La misma validación que `POST /api/cajas` (`validarConfigCiclo`).
+
+- Rol mínimo: `coordinador` (permiso `caja.configurar`)
+- Body: `{ fecha_fundacion: 'AAAA-MM-DD', mes_inicio_ciclo: 1–12, duracion_ciclo?: 1–24 }` (12 si no se envía). La fecha no puede ser posterior a hoy
+- 200: `{ message, ciclos, ciclo_actual }`, ya con la configuración nueva
+- 400: `{ error }`: "Indica la fecha en que se fundó la caja", "La fecha de fundación no es válida (AAAA-MM-DD)", "La fecha de fundación no puede ser posterior a hoy", "El mes de inicio debe estar entre 1 y 12" o "La duración debe estar entre 1 y 24 meses"
+- En una caja bloqueada o eliminada el RLS de la `004` no deja cambiar la fila, pero sin error: la ruta responde 200 con los ciclos calculados y la caja queda igual (lo mismo `PUT /configuracion-credito`; ver Hallazgos en `ESTADO.md`).
+
+### GET /api/cajas/:cajaId/reparto · PUT /api/cajas/:cajaId/reparto
+
+El tipo de reparto de intereses del ciclo actual (T23). Cuerpos, respuestas y reglas en "Reparto de intereses por ciclo", al comienzo.
+
+- GET: permiso `caja.ver`. 200: `{ configurado, tipo, ciclo }`; sin periodo, `{ configurado: false, tipo: 'diferenciada', ciclo: null }`
+- PUT: rol mínimo `coordinador` (permiso `caja.configurar`). Body `{ tipo: 'equitativa' | 'diferenciada' }`; 200 `{ message, tipo }`
+
 ### POST /api/cajas/unirse
 
 El usuario se une a una caja mediante un código de invitación. Quien fue removido de la caja vuelve a entrar con el rol del código nuevo. Si existe un socio en la caja con el mismo email (sin distinguir mayúsculas) y sin `user_id` vinculado, se vincula automáticamente.
@@ -406,16 +451,17 @@ Registra un nuevo socio.
 - Rol mínimo: `tesorero`
 - Body: `{ nombre, apellido, cedula, telefono?, email?, direccion?, fecha_ingreso? }`
 - 201: `{ message, socio }`
-- 400: `{ error }` si faltan campos requeridos, la cédula ya existe en la caja o un dato no cumple las reglas de la ficha (ver "Reglas de los datos en la base")
+- `telefono`: celular de 10 dígitos que empieza en `09` o fijo de 9 con el código de provincia (`02`–`07`); vacío está permitido. Lo revisa el backend antes de la base (E9-T4) y se guarda solo con dígitos.
+- 400: `{ error }` si faltan campos requeridos, la cédula ya existe en la caja o un dato no cumple las reglas de la ficha (ver "Reglas de los datos en la base"); `{ error, campo: "telefono" }` si es el teléfono
 
 ### PUT /api/cajas/:cajaId/socios/:socioId
 
 Actualiza datos del socio.
 
 - Rol mínimo: `tesorero`
-- Body (al menos uno): `{ nombre?, apellido?, cedula?, telefono?, email?, direccion? }`
+- Body (al menos uno): `{ nombre?, apellido?, cedula?, telefono?, email?, direccion? }`. `telefono` con la regla de `POST`; si es el mismo que ya tenía la ficha, no se revisa (fichas antiguas)
 - 200: `{ message, socio }`
-- 400: `{ error }` si no se envían campos
+- 400: `{ error }` si no se envían campos o un dato no cumple las reglas de la ficha; `{ error, campo: "telefono" }` si es el teléfono
 
 ### DELETE /api/cajas/:cajaId/socios/:socioId
 
@@ -431,7 +477,7 @@ Reactiva a un socio que salió (Etapa 7, T8). Llegan sus datos revisados y la di
 - Rol mínimo: `coordinador`. Desde la migración `023`, la base también exige el coordinador para cambiar el estado de una ficha, en los dos sentidos.
 - Body: `{ nombre, apellido, cedula, telefono?, email?, direccion }`
 - 200: `{ message, socio }`
-- 400: faltan nombre, apellido o cédula; falta la dirección (`campo: "direccion"`); la cédula es de otra ficha de la caja.
+- 400: faltan nombre, apellido o cédula; falta la dirección (`campo: "direccion"`); el teléfono no cumple la regla de `POST` y no es el que ya tenía (`campo: "telefono"`); la cédula es de otra ficha de la caja.
 - 404: la ficha no existe. 409: la ficha ya está activa.
 
 ### GET /api/cajas/:cajaId/socios/:socioId/correcciones-ingreso
@@ -587,7 +633,8 @@ Lista los créditos de la caja con datos del socio.
 
 - Rol mínimo: `tesorero` (permiso `datos.ver`: el socio no ve los datos de los demás)
 - 200: `{ creditos }`. Cada crédito trae `mora`, calculada al leer (no se guarda): `{ cuotas_vencidas, monto_vencido, desde }` si tiene al menos una cuota vencida sin pagar, o `null` si está al día o no está en curso. Una cuota vence el último día de su mes y está vencida desde el mes siguiente; `desde` es el vencimiento de la más antigua. Solo los créditos `activo` o `vencido` pueden estar en mora.
-- `estado` es el de la base: `pendiente`, `activo`, `pagado` o `vencido`. La mora no es un estado: un crédito `activo` puede estar en mora.
+- `estado` es el de la base: `pendiente`, `activo`, `pagado`, `vencido` o `rechazado` (desde la `032`; final, ver "Rechazo de solicitudes de crédito"). La mora no es un estado: un crédito `activo` puede estar en mora.
+- Una solicitud rechazada trae `rechazado_en`, `rechazado_por` y `motivo_rechazo`; en las demás van en `null`.
 - `numero`: 1, 2, 3… dentro de la caja, en el orden de solicitud (migración `007`). Lo asigna la base al registrar la solicitud; lo que se envíe se ignora y después no se cambia. La tabla de amortización (`GET /creditos/:id/amortizacion`) también lo devuelve en `credito.numero`.
 
 ### GET /api/cajas/:cajaId/creditos/mios
@@ -602,10 +649,20 @@ Los créditos y solicitudes del usuario en esta caja ("Mis créditos", T27). La 
 Detalle de un crédito y sus pagos asociados.
 
 - Rol mínimo: `socio`, solo para sus propios créditos (uno ajeno responde 404, igual que uno que no existe); `tesorero` y `coordinador`, cualquiera (T27). El RLS ya esconde lo ajeno; la ruta lo comprueba también
-- 200: `{ credito, pagos }`; `credito.mora` como en el listado
+- 200: `{ credito, pagos }`; `credito.mora` como en el listado. En una solicitud rechazada, `credito.rechazado_por_nombre` es el nombre de quien la rechazó, o `null` si ya no comparte la caja con quien consulta
 - 404: `{ error: 'Crédito no encontrado' }`
 
 `GET /creditos/:creditoId/amortizacion` y `GET /creditos/:creditoId/pagos/proxima-cuota` siguen la misma regla: el socio, solo en sus propios créditos. Registrar pagos, solicitar y aprobar sigue siendo del tesorero.
+
+### GET /api/cajas/:cajaId/creditos/:creditoId/amortizacion
+
+La tabla de amortización con lo pagado en cada cuota (`utils/amortizacion.js`).
+
+- Permiso `caja.ver`: el socio, solo en sus propios créditos (uno ajeno responde 404); el tesorero y el coordinador, cualquiera
+- 200: `{ credito: { id, numero, socio, monto_solicitado, tasa_interes, plazo_meses, monto_total, interes_total, estado, saldo_pendiente, fecha_desembolso }, tabla, resumen }`
+  - `tabla`: una fila por cuota, `{ numero_cuota, capital, interes, cuota, saldo_restante, fecha_vencimiento, capital_pagado, interes_pagado, falta_capital, falta_interes, interes_condonado, pagada, parcial, vencida, es_prepago, fecha_pago, movimientos, abonos, tiene_abonos, es_fraccionada }`. `movimientos` son los pagos de esa cuota (`{ monto, capital, interes, es_abono, es_prepago, motivo, fecha_pago }`)
+  - `resumen`: `{ capital_pagado, interes_pagado, interes_condonado, cuotas_pagadas, cuotas_vencidas, cuotas_totales, total_abonos }`
+- 404: `{ error: 'Crédito no encontrado' }`
 
 ### GET /api/cajas/:cajaId/creditos/socio/:socioId
 
@@ -634,62 +691,78 @@ Aprueba una solicitud pendiente: fija fecha de desembolso/vencimiento y pasa a e
 - 400: `{ error: 'Sólo se pueden aprobar solicitudes pendientes' }`
 - 404: `{ error: 'Crédito no encontrado' }`
 
-### POST /api/cajas/:cajaId/creditos/:creditoId/pago
+### PUT /api/cajas/:cajaId/creditos/:creditoId/rechazar
 
-Registra un pago contra el crédito y actualiza `saldo_pendiente` (pasa a `pagado` si llega a 0).
+Rechaza una solicitud pendiente con un motivo (E9-T2). Queda `rechazado` con la fecha de hoy y quién la rechazó; ya no se aprueba ni recibe pagos. El socio dueño ve la fecha y el motivo en "Mis créditos". Llama a `rechazar_solicitud_credito` (migración `033`).
 
-- Rol mínimo: `tesorero`
-- Body: `{ monto, descripcion? }`
-- 200: `{ message, pago, credito }`
-- 400: `{ error: 'Monto inválido' }` o `{ error: 'El crédito no está activo' }`
-- 404: `{ error: 'Crédito no encontrado' }`
+- Rol mínimo: `tesorero` (permiso `creditos.rechazar`, el mismo nivel que aprobar)
+- Body: `{ motivo }`, de 10 a 300 caracteres sin contar los espacios de los extremos
+- 200: `{ message: 'Solicitud rechazada', credito }`
+- 400: `{ error: 'Escribe el motivo del rechazo (al menos 10 caracteres)', campo: 'motivo' }` o `{ error: 'El motivo del rechazo tiene como máximo 300 caracteres', campo: 'motivo' }`
+- 404: `{ error: 'Solicitud no encontrada' }` (no existe, es de otra caja o no hay permiso)
+- 409: `{ error: 'Solo se rechaza una solicitud pendiente' }` (activa, pagada o ya rechazada) o `{ error: 'La caja no admite cambios' }` (bloqueada o eliminada)
 
 ### PUT /api/cajas/:cajaId/creditos/:creditoId/estado
 
-Cambia manualmente el estado del crédito.
+Marca un crédito desembolsado como `vencido` o lo devuelve a `activo`. Aprobar va por `/aprobar`, rechazar por `/rechazar` y `pagado` lo pone el último pago. La mora no es un estado: se calcula al leer.
 
-- Rol mínimo: `coordinador`
-- Body: `{ estado }` — uno de `pendiente | activo | pagado | mora | castigado`
-- 200: `{ message, credito }`
-- 400: `{ error: 'Estado inválido' }`
+- Rol mínimo: `coordinador` (permiso `creditos.cambiar_estado`)
+- Body: `{ estado }`: `activo` o `vencido`
+- 200: `{ message: 'Estado actualizado', credito }`
+- 400: `{ error: 'El estado no es válido' }` con cualquier otro valor; la base rechaza además un cambio que no sea `activo ↔ vencido` (migración `005`)
 
 ---
 
-## 8. Pagos — `/api/cajas/:cajaId/pagos`
+## 8. Pagos — `/api/cajas/:cajaId/creditos/:creditoId/pagos`
 
-Todas requieren Auth. Estos endpoints manejan pagos por cuota (tabla `pagos_credito`), de forma similar pero independiente al endpoint `POST /creditos/:creditoId/pago`.
+Todas requieren Auth. Los pagos de un crédito, por cuota (tabla `pagos_credito`). Cada pago se registra con su saldo de crédito en una sola transacción (`registrar_pago_credito` o `registrar_pago_adelantado`); si otro pago cambió el saldo mientras tanto, responde 409 ("El crédito cambió mientras se registraba el pago. Vuelve a intentarlo."). La cuota que se paga es siempre la primera que debe algo, con la misma regla del detalle (`analizarEstadoCredito`, `utils/amortizacion.js`). La fecha del pago es la de hoy en Ecuador.
 
-### GET /api/cajas/:cajaId/pagos
+### GET /api/cajas/:cajaId/creditos/:creditoId/pagos
 
-Lista todos los pagos registrados en la caja.
+Los pagos del crédito, por número de cuota.
 
-- Rol mínimo: `tesorero` (permiso `datos.ver`: el socio no ve los datos de los demás)
-- 200: `{ pagos }`
+- Rol mínimo: `tesorero` (permiso `datos.ver`). El socio ve los pagos de sus créditos en el detalle (`GET /creditos/:creditoId`)
+- 200: `{ pagos }`: las filas de `pagos_credito` (`numero_cuota`, `monto_pagado`, `monto_capital`, `monto_interes`, `saldo_antes`, `saldo_despues`, `fecha_pago`, `comprobante`, …)
 
-### GET /api/cajas/:cajaId/pagos/:pagoId
+### POST /api/cajas/:cajaId/creditos/:creditoId/pagos
 
-Detalle de un pago.
+Paga la cuota corriente: completa, solo el capital o solo el interés que le falta.
 
-- Rol mínimo: `tesorero` (permiso `datos.ver`: el socio no ve los datos de los demás)
-- 200: `{ pago }`
-- 404: `{ error: 'Pago no encontrado' }`
-
-### GET /api/cajas/:cajaId/pagos/credito/:creditoId
-
-Lista los pagos de un crédito, ordenados por número de cuota.
-
-- Rol mínimo: `tesorero` (permiso `datos.ver`: el socio no ve los datos de los demás)
-- 200: `{ pagos }`
-
-### POST /api/cajas/:cajaId/pagos
-
-Registra el pago de una cuota y actualiza el saldo pendiente del crédito (pasa a `pagado` si llega a 0).
-
-- Rol mínimo: `tesorero`
-- Body: `{ credito_id, numero_cuota, monto_pagado, saldo_antes, saldo_despues, fecha_pago? }`
-- 200: `{ message, pago, credito }`
-- 400: `{ error }` con el dato que falta o no cumple las reglas
+- Rol mínimo: `tesorero` (permiso `movimientos.registrar`)
+- Body: `{ tipo_pago }`: `completo` (lo que falte de los dos; también si no se envía), `solo_capital` o `solo_interes`. El monto no se envía: lo calcula el servidor
+- 201: `{ message, pago, desglose: { cuota, capital, interes, total }, saldo_pendiente, credito_pagado }`
+- 400: `{ error }`: "Este crédito ya está pagado", "Solo se registran pagos de créditos activos" (pendiente o rechazado), "Todas las cuotas ya están pagadas", "El capital de la cuota N ya está pagado", "El interés de la cuota N ya está pagado" o "No hay nada pendiente por pagar en esta cuota"
 - 404: `{ error: 'Crédito no encontrado' }`
+- 409: el saldo cambió (ver arriba) o la caja no admite registros nuevos
+
+### GET /api/cajas/:cajaId/creditos/:creditoId/pagos/proxima-cuota
+
+Cuánto falta de la cuota corriente, las cuotas atrasadas y si se puede adelantar.
+
+- Permiso `caja.ver`: el socio, solo en sus propios créditos (uno ajeno responde 404)
+- 200: `{ pendiente: true, numero_cuota, total_cuotas, es_ultima, fecha_vencimiento, vencida, falta_capital, falta_interes, falta_total, cuotas_vencidas: [{ numero_cuota, fecha_vencimiento, falta_total }], adelanto }`. `adelanto` en "Pago adelantado por monto", al comienzo
+- 200 sin cuotas por pagar: `{ pendiente: false, mensaje }` ("Crédito pagado por completo" o "No hay cuotas pendientes")
+- 404: `{ error: 'Crédito no encontrado' }`
+
+### POST /api/cajas/:cajaId/creditos/:creditoId/pagos/abono
+
+Abono parcial de monto libre a la cuota corriente: primero al capital y lo que sobra al interés. Se acepta también en un crédito `vencido`.
+
+- Rol mínimo: `tesorero` (permiso `movimientos.registrar`)
+- Body: `{ monto, motivo }`. `monto` mayor que 0 con hasta dos decimales y no mayor que lo que falta de la cuota
+- 201: `{ message, pago, aplicado: { cuota, capital, interes, total }, resta_en_cuota: { capital, interes, total }, saldo_pendiente, credito_pagado }`
+- 400: `{ error }`: "El monto debe ser mayor a 0", "El monto admite hasta dos decimales", "Escribe el motivo del abono", "Solo se puede abonar a un crédito activo", "No hay cuotas pendientes" o "El abono excede lo pendiente de la cuota N ($X). Usa el pago completo de cuota."
+- 404: `{ error: 'Crédito no encontrado' }`
+- 409: el saldo cambió o la caja no admite registros nuevos
+
+### POST /api/cajas/:cajaId/creditos/:creditoId/pagos/prepago
+
+Pago adelantado por monto (en pantalla, "Registrar pago adelantado"; T30). Reglas, respuesta y errores en "Pago adelantado por monto", al comienzo.
+
+- Rol mínimo: `tesorero` (permiso `movimientos.registrar`)
+- Body: `{ monto }`
+- 201: `{ pagos, capital_pagado, interes_condonado, cuotas_adelantadas, cuota_a_medias, saldo_pendiente, credito_pagado }`
+- 400: monto no válido, mayor que el máximo, o el `motivo` de `proxima-cuota`. 404: el crédito no existe
 
 ---
 
@@ -716,7 +789,7 @@ Guardan la foto de un depósito o retiro, o de un pago (cuota, pago adelantado o
 
 Si la base rechaza la unión después de subir, el backend borra esa foto recién subida con la clave de servicio, para que no queden archivos sueltos.
 
-### GET …/movimientos/:movimientoId/comprobante · GET …/pagos/:pagoId/comprobante
+### GET /api/cajas/:cajaId/cuentas/:cuentaId/movimientos/:movimientoId/comprobante · GET /api/cajas/:cajaId/creditos/:creditoId/pagos/:pagoId/comprobante
 
 Devuelven un enlace firmado para ver la foto.
 
@@ -870,18 +943,89 @@ Lo que muestra la campana de la barra superior (T29). Se calcula al leer, con el
 
 ---
 
+## Fondos de caja — `/api/cajas/:cajaId/fondos`
+
+Qué son, el cuerpo y la respuesta de cada ruta y sus reglas: "Fondos de caja", al comienzo. Todas requieren Auth y las ve el tesorero o el coordinador.
+
+### GET /api/cajas/:cajaId/fondos
+
+Los fondos de la caja, abiertos primero, y el total. Permiso `datos.ver`. 200: `{ fondos, total }`.
+
+### POST /api/cajas/:cajaId/fondos
+
+Crea un fondo. Permiso `fondos.gestionar`. Body `{ nombre, descripcion? }`; 201 `{ message, fondo }`. 409 si ya hay un fondo con ese nombre en la caja.
+
+### PUT /api/cajas/:cajaId/fondos/:fondoId
+
+Cambia el nombre o la descripción. Permiso `fondos.gestionar`. Body `{ nombre, descripcion? }`; 200 `{ message, fondo }`.
+
+### PUT /api/cajas/:cajaId/fondos/:fondoId/estado
+
+Cierra o abre un fondo. Permiso `fondos.gestionar`. Body `{ activo: boolean }`; 200 `{ message, fondo }`. Cerrar pide saldo 0 (400).
+
+### GET /api/cajas/:cajaId/fondos/:fondoId/movimientos
+
+El fondo y sus movimientos, el más reciente primero. Permiso `datos.ver`. 200: `{ fondo, movimientos }`. 404 si el fondo no es de la caja.
+
+### POST /api/cajas/:cajaId/fondos/:fondoId/deposito · POST /api/cajas/:cajaId/fondos/:fondoId/retiro
+
+Un depósito o un retiro. Permiso `movimientos.registrar`. Body `{ monto, descripcion }`; 201 `{ message, movimiento, saldo_anterior, saldo_posterior }`. 400 si el retiro supera el saldo; 409 si el fondo está cerrado.
+
+---
+
+## Reportes — `/api/cajas/:cajaId/reportes`
+
+Todas requieren Auth. Se calculan al leer por las fechas del ciclo: ver "Reparto de intereses por ciclo" y "Reportes por las fechas del ciclo", al comienzo. `?ciclo=N` elige el ciclo por su número (desde E9-T1, el ciclo 1 es el que contiene la fundación); sin él, el actual.
+
+### GET /api/cajas/:cajaId/reportes/distribucion-interes
+
+El interés del ciclo y cuánto le toca a cada socio, mes a mes.
+
+- Rol mínimo: `tesorero` (permiso `reportes.generar`)
+- 200: `{ caja: { id, nombre }, ciclo, ciclos_disponibles: [{ numero, label, cerrado, actual }], tipo, meses, por_socio, interes_total, tasa_acumulada, validacion, sobrante_registrado }`
+  - `meses`: `[{ mes, capital_total, interes_mes, tasa_mes, participantes, parte, saldos, reparto }]`; `saldos` y `reparto` por id de socio
+  - `por_socio`: `[{ socio_id, nombre, cedula, saldo_final, activo, fecha_salida, interes_entregado?, por_mes: [{ mes, interes }], interes_total }]`
+- 400: `{ error: 'Configura el periodo de la caja antes de generar reportes' }`
+- 404: `{ error: 'Caja no encontrada' }` o `{ error: 'Ciclo no encontrado' }`
+
+### GET /api/cajas/:cajaId/reportes/estado-caja
+
+El estado de la caja al corte del ciclo: el fin si ya cerró, hoy si está en curso.
+
+- Rol mínimo: `tesorero` (permiso `reportes.generar`)
+- 200: `{ ciclo: { numero, label, inicio, fin, cerrado }, corte, total_ahorros, interes_recaudado, capital_recuperado, interes_historico, por_cobrar, interes_condonado, en_caja, falta_por_cobrar: { total, interes, cuotas, creditos }, creditos: { total, activos, pagados, pendientes, vencidos, en_mora } }`
+- 400 y 404: como `distribucion-interes`
+
+### POST /api/cajas/:cajaId/reportes/sobrante
+
+Pasa a un fondo los centavos que sobraron del reparto de un ciclo cerrado (T23). Reglas en "Reparto de intereses por ciclo".
+
+- Rol mínimo: `tesorero` (permiso `fondos.gestionar`)
+- Body: `{ ciclo, fondo_id }`
+- 201: `{ message, sobrante: { monto, fecha } }`
+- 400: `{ error }`: "Indica el ciclo y el fondo", "El sobrante se pasa cuando el ciclo ya cerró" o "En este ciclo no sobraron centavos". 409: ya se pasó en ese ciclo, o el fondo está cerrado
+
+---
+
 ## Resumen de montaje de rutas (`server.js`)
 
+Copiado de `server.js`, en su orden. Express prueba los montajes de arriba abajo: `salida` va antes que `socios` y `pagos` está dentro de `creditos/:creditoId`.
+
 ```
-/api/auth                      → auth.routes.js
-/api/profiles                  → profile.routes.js
-/api/cajas                     → cajas.routes.js
-/api/cajas/:cajaId/socios      → socios.routes.js
-/api/cajas/:cajaId/cuentas     → ahorros.routes.js
-/api/cajas/:cajaId/miembros    → miembros.routes.js
-/api/cajas/:cajaId/creditos    → creditos.routes.js
-/api/cajas/:cajaId/pagos       → pagos.routes.js
-/api/cajas/:cajaId/importar    → importacion.routes.js (con su propio límite de 4 MB)
-/api/cajas/:cajaId/reportes    → reportes.routes.js
-/api/admin                     → admin.routes.js
+/api/cajas/:cajaId/importar                    → importacion.routes.js (con su propio límite de 4 MB, antes del general)
+/api/auth                                      → auth.routes.js
+/api/profiles                                  → profile.routes.js
+/api/cajas                                     → cajas.routes.js
+/api/cajas/:cajaId/socios/:socioId/salida      → salida.routes.js
+/api/cajas/:cajaId/socios                      → socios.routes.js
+/api/cajas/:cajaId/cuentas                     → ahorros.routes.js
+/api/cajas/:cajaId/miembros                    → miembros.routes.js
+/api/cajas/:cajaId/creditos                    → creditos.routes.js
+/api/cajas/:cajaId/creditos/:creditoId/pagos   → pagos.routes.js
+/api/cajas/:cajaId/reportes                    → reportes.routes.js
+/api/cajas/:cajaId/fondos                      → fondos.routes.js
+/api/cajas/:cajaId/pendientes                  → pendientes.routes.js
+/api/admin                                     → admin.routes.js
 ```
+
+Para comprobar que este documento y el servidor coinciden: `node backend/pruebas/rutas_api.js` (E9-T7). Compara cada `router.METODO("…")` con los encabezados `###` de este archivo.

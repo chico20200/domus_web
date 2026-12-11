@@ -98,8 +98,20 @@ router.get("/:creditoId", requierePermiso("caja.ver"), async (req, res) => {
     .eq("credito_id", creditoId)
     .order("created_at", { ascending: false })
 
+  // Quién rechazó la solicitud (E9-T2). Los miembros de la caja ven el nombre de los demás;
+  // si ya no comparten caja, el detalle dice solo la fecha
+  let rechazado_por_nombre = null
+  if (credito.estado === "rechazado" && credito.rechazado_por) {
+    const { data: perfil } = await req.db
+      .from("profiles")
+      .select("nombre")
+      .eq("id", credito.rechazado_por)
+      .maybeSingle()
+    rechazado_por_nombre = perfil?.nombre ?? null
+  }
+
   return res.json({
-    credito: { ...credito, mora: calcularMora(credito, pagos ?? []) },
+    credito: { ...credito, rechazado_por_nombre, mora: calcularMora(credito, pagos ?? []) },
     pagos: pagos ?? [],
   })
 })
@@ -218,6 +230,37 @@ router.put("/:creditoId/aprobar", requierePermiso("creditos.aprobar"), async (re
 })
 
 // ─────────────────────────────────────────────
+// PUT /api/cajas/:cajaId/creditos/:creditoId/rechazar
+// Rechaza una solicitud pendiente con un motivo de 10 a 300 caracteres (E9-T2).
+// Todo lo revisa la base (migración 033): rol, caja operable, estado y motivo
+// ─────────────────────────────────────────────
+router.put("/:creditoId/rechazar", requierePermiso("creditos.rechazar"), async (req, res) => {
+  const { cajaId, creditoId } = req.params
+  const motivo = typeof req.body?.motivo === "string" ? req.body.motivo.trim() : ""
+  // Se cuentan caracteres, como char_length en la base (un emoji es uno, no dos)
+  const largo = [...motivo].length
+  if (largo < 10) {
+    return res
+      .status(400)
+      .json({ error: "Escribe el motivo del rechazo (al menos 10 caracteres)", campo: "motivo" })
+  }
+  if (largo > 300) {
+    return res
+      .status(400)
+      .json({ error: "El motivo del rechazo tiene como máximo 300 caracteres", campo: "motivo" })
+  }
+
+  const { data, error } = await req.db.rpc("rechazar_solicitud_credito", {
+    p_caja: cajaId,
+    p_credito: creditoId,
+    p_motivo: motivo,
+  })
+  if (error) return responderError(res, error)
+
+  return res.json({ message: "Solicitud rechazada", credito: data })
+})
+
+// ─────────────────────────────────────────────
 // PUT /api/cajas/:cajaId/creditos/:creditoId/estado
 // Cambia el estado del crédito (coordinador)
 // ─────────────────────────────────────────────
@@ -228,7 +271,8 @@ router.put("/:creditoId/estado", requierePermiso("creditos.cambiar_estado"), asy
   // Aprobar va por /aprobar y "pagado" lo pone el último pago; aquí solo se marca o se
   // quita el vencimiento. La base rechaza cualquier otro cambio (migración 005).
   const estadosValidos = ["activo", "vencido"]
-  if (!estadosValidos.includes(estado)) return res.status(400).json({ error: "El estado no es válido" })
+  if (!estadosValidos.includes(estado))
+    return res.status(400).json({ error: "El estado no es válido" })
 
   const { data, error } = await req.db
     .from("creditos")

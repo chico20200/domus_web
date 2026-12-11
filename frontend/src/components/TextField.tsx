@@ -61,7 +61,7 @@ export function TextField({
       disabled={base.disabled}
       aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
       aria-pressed={visible}
-      className="flex size-8 items-center justify-center rounded-md text-muted transition-colors hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+      className="flex size-9 items-center justify-center rounded-md text-muted md:size-8 transition-colors hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
     >
       {visible ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
     </button>

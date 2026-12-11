@@ -66,9 +66,13 @@ const ALINEACION: Record<Alineacion, string> = {
   centro: "text-center",
 }
 
-function clasesCelda<T>(columna: Columna<T>, fondo: string) {
+// Bajo 768 px (E9-T10) la primera columna, casi siempre el nombre del socio, no baja de
+// 160 px: si no, la tabla se encoge al marco y parte el nombre palabra por palabra. Lo que
+// ya no cabe se desplaza dentro del marco. Desde 768 px no cambia nada.
+function clasesCelda<T>(columna: Columna<T>, fondo: string, primera = false) {
   return [
     "px-4 py-2",
+    primera ? "max-md:min-w-40" : "",
     ALINEACION[columna.alinear ?? "izquierda"],
     // La celda fija necesita fondo propio para tapar lo que pasa por debajo
     columna.fija
@@ -103,17 +107,19 @@ export function DataTable<T>({
     return <div className={marco}>{vacio}</div>
   }
 
+  // relative: un `sr-only` de una celda (por ejemplo "Acciones") es absoluto; sin esto se
+  // ubica respecto al <main>, sale del marco y a 360 px la página entera se corre (E9-T10)
   return (
-    <div className={`overflow-x-auto ${marco}`}>
+    <div className={`relative overflow-x-auto ${marco}`}>
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{descripcion}</caption>
         <thead>
           <tr className="border-b border-base">
-            {columnas.map((c) => (
+            {columnas.map((c, i) => (
               <th
                 key={c.clave}
                 scope="col"
-                className={`${clasesCelda(c, "bg-surface-2")} bg-surface-2 text-xs font-medium whitespace-nowrap text-secondary`}
+                className={`${clasesCelda(c, "bg-surface-2", i === 0)} bg-surface-2 text-xs font-medium whitespace-nowrap text-secondary`}
               >
                 {c.encabezado}
               </th>
@@ -126,8 +132,11 @@ export function DataTable<T>({
             return (
               <Fragment key={claveFila(fila)}>
                 <tr className="border-b border-base last:border-b-0">
-                  {columnas.map((c) => (
-                    <td key={c.clave} className={`${clasesCelda(c, "bg-surface")} text-primary`}>
+                  {columnas.map((c, i) => (
+                    <td
+                      key={c.clave}
+                      className={`${clasesCelda(c, "bg-surface", i === 0)} text-primary`}
+                    >
                       {c.celda(fila)}
                     </td>
                   ))}

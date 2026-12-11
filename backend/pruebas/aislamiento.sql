@@ -10,11 +10,11 @@
 -- NO DEJA RASTRO: termina con un error a propósito que lleva el resumen. El error
 -- deshace la transacción entera; no hace falta borrar nada. No depende de los datos que
 -- haya en la base: sirve igual sobre una base recién reiniciada (con las migraciones
--- 001 a 026 aplicadas). Desde la Etapa 7 también cubre las liquidaciones de salida, los
+-- 001 a 033 aplicadas). Desde la Etapa 7 también cubre las liquidaciones de salida, los
 -- periodos de membresía y las funciones para eliminar una caja o quitarla de la lista.
 --
 -- CÓMO SE CORRE: en Supabase → SQL Editor, pegar este archivo completo y ejecutarlo. El
--- resultado sale como mensaje de error: "AISLAMIENTO: 52 de 52 casos pasan" seguido de
+-- resultado sale como mensaje de error: "AISLAMIENTO: 54 de 54 casos pasan" seguido de
 -- cada caso. Si alguno dice FALLA, el aislamiento tiene un hueco.
 
 begin;
@@ -64,7 +64,7 @@ grant execute on all functions in schema pg_temp to authenticated, anon;
 create temp table ids (
   coord_a uuid, tes_a uuid, socio_a uuid, coord_b uuid, ajeno uuid, caja_a uuid, caja_b uuid,
   ficha_socio uuid, ficha_otra uuid, ficha_b uuid, cuenta_socio uuid, cuenta_otra uuid,
-  cuenta_b uuid, credito uuid
+  cuenta_b uuid, credito uuid, solicitud uuid, rechazada uuid
 ) on commit drop;
 grant select on ids to authenticated, anon;
 
@@ -81,7 +81,7 @@ declare
   caja_a uuid; caja_b uuid;
   ficha_socio uuid; ficha_otra uuid; ficha_b uuid;
   cuenta_socio uuid; cuenta_otra uuid; cuenta_b uuid;
-  credito uuid; credito_propio uuid;
+  credito uuid; credito_propio uuid; solicitud uuid; rechazada uuid;
 begin
   -- Cinco cuentas de usuario (el trigger crea su perfil)
   insert into auth.users (id, email, aud, role) values
@@ -125,6 +125,12 @@ begin
   update public.creditos set estado = 'activo', fecha_desembolso = '2025-02-01',
     fecha_vencimiento = '2025-04-01' where id = credito_propio;
   perform public.registrar_pago_credito(caja_a, credito_propio, 204, 1, 100, 2, 'cuota');
+  -- Dos solicitudes de la otra persona: una pendiente y una rechazada con su motivo (E9-T2)
+  insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses)
+  values (caja_a, ficha_otra, 150, 12, 3) returning id into solicitud;
+  insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses)
+  values (caja_a, ficha_otra, 80, 12, 2) returning id into rechazada;
+  perform public.rechazar_solicitud_credito(caja_a, rechazada, 'Motivo privado de otra persona');
 
   -- El socio se une después: su ficha se vincula por correo (sin distinguir mayúsculas)
   perform pg_temp.como(socio_a);
@@ -151,7 +157,7 @@ begin
   perform set_config('role', 'postgres', true);
   -- Guarda los ids para los casos
   insert into ids values (coord_a, tes_a, socio_a, coord_b, ajeno, caja_a, caja_b,
-    ficha_socio, ficha_otra, ficha_b, cuenta_socio, cuenta_otra, cuenta_b, credito);
+    ficha_socio, ficha_otra, ficha_b, cuenta_socio, cuenta_otra, cuenta_b, credito, solicitud, rechazada);
 end
 $datos$;
 
@@ -207,6 +213,8 @@ begin
   perform pg_temp.anotar('Socio de A no ve el crédito de otra persona', n = 0, n::text);
   n := pg_temp.contar(format('select 1 from public.pagos_credito where credito_id = %L', i.credito));
   perform pg_temp.anotar('Socio de A no ve los pagos de otra persona', n = 0, n::text);
+  n := pg_temp.contar(format('select motivo_rechazo from public.creditos where id = %L', i.rechazada));
+  perform pg_temp.anotar('Socio de A no ve el motivo de una solicitud rechazada ajena (E9-T2)', n = 0, n::text);
   n := pg_temp.contar('select 1 from public.creditos');
   perform pg_temp.anotar('Socio de A ve su propio crédito y ningún otro (T27)', n = 1, n::text);
   n := pg_temp.contar('select 1 from public.pagos_credito');
@@ -230,6 +238,8 @@ begin
   e := pg_temp.error_de(format('update public.miembros_caja set rol = ''socio'' where caja_id = %L', i.caja_a));
   n := pg_temp.contar(format('select 1 from public.miembros_caja where caja_id = %L and rol = ''socio''', i.caja_a));
   perform pg_temp.anotar('Coordinador de B no cambia roles en A', e = 'sin error' and n = 0, e);
+  e := pg_temp.error_de(format('select public.rechazar_solicitud_credito(%L, %L, ''Rechazo desde otra caja'')', i.caja_a, i.solicitud));
+  perform pg_temp.anotar('Coordinador de B no rechaza una solicitud de A (E9-T2)', e = 'DM404', e);
 
   -- 4. Cuenta sin caja y visitante sin sesión: nada
   perform pg_temp.como(i.ajeno);
@@ -253,9 +263,9 @@ begin
   perform pg_temp.anotar('Las tablas de administración no se leen con la clave pública', n = 0, n::text);
 
   -- 6. Límite de tres cajas creadas por cuenta
-  perform public.crear_caja('A2', 'd', '2025-01-01', 1, 12, 'prueba');
-  perform public.crear_caja('A3', 'd', '2025-01-01', 1, 12, 'prueba');
-  e := pg_temp.error_de('select public.crear_caja(''A4'', ''d'', ''2025-01-01'', 1, 12, ''prueba'')');
+  perform public.crear_caja('Caja A2', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba');
+  perform public.crear_caja('Caja A3', 'Caja creada para una prueba automática', '2025-01-01', 1, 12, 'prueba');
+  e := pg_temp.error_de('select public.crear_caja(''Caja A4'', ''Caja creada para una prueba automática'', ''2025-01-01'', 1, 12, ''prueba'')');
   perform pg_temp.anotar('Una cuenta no crea una cuarta caja', e = 'DM409', e);
 
   -- 7. Etapa 7: salida, liquidaciones y eliminar la caja, siempre dentro de la propia caja

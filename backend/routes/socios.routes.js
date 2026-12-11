@@ -5,7 +5,23 @@ const router = express.Router({ mergeParams: true }) // ← mergeParams para lee
 const verifyToken = require("../middlewares/auth.middleware")
 const { requierePermiso } = require("../middlewares/permisos.middleware")
 const { fechaLocal } = require("../utils/fechas")
-const { soloDigitos } = require("../utils/validacion")
+const { soloDigitos, errorTelefono } = require("../utils/validacion")
+
+const ERROR_TELEFONO = (mensaje) => ({ error: mensaje, campo: "telefono" })
+
+/**
+ * El teléfono que llega al editar o reactivar una ficha, con la regla de la ficha (E9-T4).
+ * Como la base (028), solo se revisa si cambió: una ficha antigua con un teléfono que no
+ * la cumple se edita sin tocarlo. `actual` es el guardado; devuelve el mensaje o "".
+ */
+function errorTelefonoQueCambia(telefono, actual) {
+  if (telefono === undefined) return ""
+  const problema = errorTelefono(telefono)
+  if (!problema) return ""
+  return typeof telefono === "string" && soloDigitos(telefono) === soloDigitos(actual)
+    ? ""
+    : problema
+}
 
 router.use(verifyToken)
 
@@ -58,6 +74,9 @@ router.post("/", requierePermiso("socios.gestionar"), async (req, res) => {
   if (!nombre || !apellido || !cedula) {
     return res.status(400).json({ error: "Escribe los nombres, los apellidos y la cédula" })
   }
+  // La misma regla del formulario y de la base (E9-T4)
+  const problemaTelefono = errorTelefono(telefono)
+  if (problemaTelefono) return res.status(400).json(ERROR_TELEFONO(problemaTelefono))
 
   // Verifica que la cédula no esté duplicada en la misma caja. La base la guarda solo con
   // dígitos, así que se compara igual. La cédula, el teléfono y el correo los valida la
@@ -80,7 +99,7 @@ router.post("/", requierePermiso("socios.gestionar"), async (req, res) => {
       nombre: nombre.trim(),
       apellido: apellido.trim(),
       cedula: cedula.trim(),
-      telefono: telefono?.trim() ?? "",
+      telefono: soloDigitos(telefono),
       email: email?.trim() ?? "",
       direccion: direccion?.trim() ?? "",
       fecha_ingreso: fecha_ingreso ?? fechaLocal(),
@@ -103,10 +122,23 @@ router.put("/:socioId", requierePermiso("socios.gestionar"), async (req, res) =>
   const { nombre, apellido, cedula, telefono, email, direccion } = req.body
   const updates = {}
 
+  // Un teléfono que no cumple la regla pasa solo si es el que ya tenía la ficha
+  if (telefono !== undefined && errorTelefono(telefono)) {
+    const { data: actual, error: errorLeer } = await req.db
+      .from("socios")
+      .select("telefono")
+      .eq("id", socioId)
+      .eq("caja_id", cajaId)
+      .maybeSingle()
+    if (errorLeer) return responderError(res, errorLeer)
+    const problema = errorTelefonoQueCambia(telefono, actual?.telefono)
+    if (problema) return res.status(400).json(ERROR_TELEFONO(problema))
+  }
+
   if (nombre !== undefined) updates.nombre = nombre.trim()
   if (apellido !== undefined) updates.apellido = apellido.trim()
   if (cedula !== undefined) updates.cedula = cedula.trim()
-  if (telefono !== undefined) updates.telefono = telefono.trim()
+  if (telefono !== undefined) updates.telefono = soloDigitos(telefono)
   if (email !== undefined) updates.email = email.trim()
   if (direccion !== undefined) updates.direccion = direccion.trim()
   updates.updated_at = new Date().toISOString()
@@ -168,13 +200,15 @@ router.post("/:socioId/reactivar", requierePermiso("socios.eliminar"), async (re
 
   const { data: ficha, error: errorFicha } = await req.db
     .from("socios")
-    .select("id, activo")
+    .select("id, activo, telefono")
     .eq("id", socioId)
     .eq("caja_id", cajaId)
     .maybeSingle()
   if (errorFicha) return responderError(res, errorFicha)
   if (!ficha) return res.status(404).json({ error: "Socio no encontrado" })
   if (ficha.activo) return res.status(409).json({ error: "La ficha ya está activa" })
+  const problemaTelefono = errorTelefonoQueCambia(telefono ?? "", ficha.telefono)
+  if (problemaTelefono) return res.status(400).json(ERROR_TELEFONO(problemaTelefono))
 
   // Si cambió la cédula, que no sea la de otra ficha de la caja
   const { data: otra } = await req.db
@@ -194,7 +228,7 @@ router.post("/:socioId/reactivar", requierePermiso("socios.eliminar"), async (re
       nombre: nombre.trim(),
       apellido: apellido.trim(),
       cedula: cedula.trim(),
-      telefono: telefono?.trim() ?? "",
+      telefono: soloDigitos(telefono),
       email: email?.trim() ?? "",
       direccion: direccion.trim(),
       activo: true,

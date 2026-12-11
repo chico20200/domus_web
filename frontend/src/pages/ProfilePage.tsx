@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react"
 import { Pencil } from "lucide-react"
 import { useAuth } from "../context/AuthContext"
 import { useNotif } from "../context/NotifContext"
+import { ApiError } from "../api/api.client"
 import { profileService } from "../api/profile.service"
 import type { EstadoCuenta, Profile } from "../api/profile.types"
 import { Avatar } from "../components/Avatar"
@@ -20,12 +21,7 @@ import { Badge } from "../components/Badge"
 import { useDatos } from "../lib/useDatos"
 import { AYUDA } from "../lib/ayuda"
 import { ESTADO_USUARIO, motivoEstado } from "../lib/cuentaUsuario"
-import {
-  limpiarNombres,
-  soloDigitos,
-  validarNombres,
-  validarTelefonoPerfil,
-} from "../lib/validacion"
+import { limpiarNombres, soloDigitos, validarNombres, validarTelefono } from "../lib/validacion"
 
 /**
  * Mi perfil: solo los datos de la persona (Etapa 8, T4; revisión del 50 %). Foto,
@@ -80,10 +76,11 @@ export default function ProfilePage() {
     <PageShell titulo="Mi perfil" ancho="formulario">
       <Panel>
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="truncate text-xl font-semibold text-primary">
+          {/* En el teléfono el nombre y el correo bajan de línea; desde 768 px se cortan */}
+          <p className="text-xl font-semibold break-words text-primary md:truncate">
             {perfil.nombre || "Sin nombre"}
           </p>
-          <p className="truncate text-sm text-secondary">{correo}</p>
+          <p className="text-sm break-all text-secondary md:truncate">{correo}</p>
         </div>
         <EditorFoto
           avatar={
@@ -176,8 +173,12 @@ function EditarDatos({
     if (en) e.nombres = en
     const ea = validarNombres(nombres.apellidos, "apellidos")
     if (ea) e.apellidos = ea
-    const et = validarTelefonoPerfil(telefono)
-    if (et) e.telefono = et
+    // La regla de la ficha (E9-T4). Solo si cambió, como la base: un teléfono de antes que
+    // no la cumple no impide cambiar los nombres
+    if (soloDigitos(telefono) !== soloDigitos(perfil.telefono ?? "")) {
+      const et = validarTelefono(telefono)
+      if (et) e.telefono = et
+    }
     setErrores(e)
     setErrorGeneral("")
     if (Object.keys(e).length > 0) return
@@ -190,7 +191,11 @@ function EditarDatos({
       })
       await onGuardado()
     } catch (err) {
-      setErrorGeneral(err instanceof Error ? err.message : "No se pudo guardar el perfil")
+      // El backend dice de qué campo es el error cuando es de uno solo
+      const campo = err instanceof ApiError ? err.datos.campo : undefined
+      const mensaje = err instanceof Error ? err.message : "No se pudo guardar el perfil"
+      if (campo === "telefono") setErrores({ telefono: mensaje })
+      else setErrorGeneral(mensaje)
     } finally {
       setGuardando(false)
     }
@@ -222,7 +227,7 @@ function EditarDatos({
             setErrores((er) => ({ ...er, telefono: undefined }))
           }}
           autoComplete="tel"
-          hint="Opcional. 10 dígitos."
+          hint="Opcional. Celular de 10 dígitos (09…) o fijo de 9 con el código de provincia."
           error={errores.telefono}
         />
       </Form>
