@@ -101,7 +101,7 @@ export function MenuCuenta() {
         popover="auto"
         aria-label="Tu cuenta"
         style={posicion}
-        className="fixed m-0 w-64 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-base bg-surface text-left text-primary shadow-xl open:flex"
+        className="fixed m-0 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-base bg-surface text-left text-primary shadow-xl"
       >
         <div className="flex min-w-0 flex-col gap-0.5 border-b border-base px-4 py-3">
           <span

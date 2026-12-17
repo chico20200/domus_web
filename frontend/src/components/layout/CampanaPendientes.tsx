@@ -112,7 +112,7 @@ export function CampanaPendientes({ cajaId }: { cajaId: string }) {
         role="dialog"
         aria-labelledby={tituloId}
         style={posicion}
-        className="fixed m-0 w-96 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-base bg-surface text-left text-primary shadow-xl open:flex"
+        className="fixed m-0 w-96 max-w-[calc(100vw-2rem)] rounded-xl border border-base bg-surface text-left text-primary shadow-xl"
       >
         <p id={tituloId} className="border-b border-base px-4 py-3 text-sm font-semibold">
           Pendientes
