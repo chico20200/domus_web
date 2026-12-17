@@ -1,6 +1,24 @@
+/*
+ * Popover API en navegadores que no la tienen (Chrome 109, el último para Windows 7).
+ * El polyfill (main.tsx) inyecta sus estilos en la capa popover-polyfill; se declara
+ * antes que las de Tailwind para que m-0, fixed y la posición de cada panel le ganen.
+ */
+@layer popover-polyfill;
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Sin la Popover API, un panel cerrado no se ve, también antes de que cargue el polyfill.
+ * Por eso los paneles de InfoTip, MenuCuenta y CampanaPendientes no usan open:flex: el
+ * selector :popover-open no existe en esos navegadores y una regla que lo nombre se
+ * descarta entera. Son de bloque, y el navegador o el polyfill solo los muestran u ocultan.
+ */
+@supports not selector(:popover-open) {
+  [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
 
 /*
  * Tokens semánticos (especificaciones §2.3).

@@ -347,20 +347,20 @@ Edita el nombre, la descripción o los dos. Lo usa Configuración → "Editar no
 
 ### GET /api/cajas/:cajaId/configuracion-credito
 
-Reglas de crédito de la caja (Etapa 6, T12; migración `008`).
+Reglas de crédito de la caja: la tasa de interés anual (Etapa 10, T2; migración `037`) y el monto máximo (Etapa 6, T12; migración `008`).
 
-- Rol mínimo: `socio` (permiso `caja.ver`): todos los miembros saben cuánto se puede pedir
-- 200: `{ monto_maximo_credito }`: número, o `null` si la caja no tiene límite
+- Rol mínimo: `socio` (permiso `caja.ver`): todos los miembros saben cuánto se puede pedir y a qué tasa
+- 200: `{ tasa_interes, monto_maximo_credito }`. `tasa_interes`: número de 0,01 a 100 (12 por defecto). `monto_maximo_credito`: número, o `null` si la caja no tiene límite
 
 ### PUT /api/cajas/:cajaId/configuracion-credito
 
-Fija o quita el monto máximo de un crédito.
+Cambia la tasa de interés anual de la caja, el monto máximo de un crédito o los dos.
 
 - Rol mínimo: `coordinador` (permiso `caja.configurar`)
-- Body: `{ monto_maximo_credito: number | null }`. `null` quita el límite; un número tiene que ser mayor que 0 y con hasta dos decimales.
-- 200: `{ message, monto_maximo_credito }`
-- 400: falta el campo, o el monto no es válido
-- La base lo aplica en cada solicitud nueva (`POST /creditos`): por encima responde 400 con "El monto máximo de crédito de esta caja es $1.500,00". Los créditos ya solicitados no cambian.
+- Body (al menos uno): `{ tasa_interes?: number, monto_maximo_credito?: number | null }`. La tasa va de 0,01 a 100, con hasta dos decimales. `null` quita el límite del monto; un número tiene que ser mayor que 0 y con hasta dos decimales.
+- 200: `{ message, tasa_interes, monto_maximo_credito }`
+- 400: `{ error }` si no se envía ningún campo; `{ error, campo }` con `campo` `tasa_interes` o `monto_maximo_credito` si el dato no es válido
+- La base aplica las dos reglas en cada solicitud nueva (`POST /creditos`): la solicitud lleva la tasa de la caja, y por encima del monto máximo responde 400 con "El monto máximo de crédito de esta caja es $1.500,00". Los créditos ya solicitados conservan su tasa.
 
 ### POST /api/cajas/:cajaId/quitar-de-mi-lista
 
@@ -673,10 +673,10 @@ Créditos de un socio específico.
 
 ### POST /api/cajas/:cajaId/creditos
 
-Crea una solicitud de crédito (estado `pendiente`). Calcula `monto_total` con interés simple anual proporcional al plazo, y `cuota_mensual`.
+Crea una solicitud de crédito (estado `pendiente`) con la tasa de interés de la caja (`GET /configuracion-credito`), que pone la base (migración `037`). Calcula `monto_total` con interés simple anual proporcional al plazo, y `cuota_mensual`.
 
 - Rol mínimo: `tesorero`
-- Body: `{ socio_id, monto_solicitado, tasa_interes, plazo_meses }`
+- Body: `{ socio_id, monto_solicitado, plazo_meses }`. Desde la Etapa 10 la tasa no se envía; si llega `tasa_interes`, se ignora
 - 201: `{ message, credito }`
 - 400: `{ error }` con el dato que falta o no cumple las reglas
 - 404: `{ error: 'Socio no encontrado en esta caja' }`

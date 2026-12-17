@@ -113,7 +113,7 @@ export function InfoTip({ ayuda }: InfoTipProps) {
         role="dialog"
         aria-labelledby={tituloId}
         style={posicion}
-        className="fixed m-0 w-80 max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-xl border border-base bg-surface p-4 text-left text-primary shadow-xl open:flex"
+        className="fixed m-0 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-xl border border-base bg-surface p-4 text-left text-primary shadow-xl"
       >
         <p id={tituloId} className="text-sm font-semibold text-primary">
           {ayuda.titulo}

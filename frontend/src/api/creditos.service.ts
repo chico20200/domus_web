@@ -20,7 +20,7 @@ export const creditosService = {
 
   async guardarConfig(
     cajaId: string,
-    config: ConfigCredito,
+    config: Partial<ConfigCredito>,
   ): Promise<GuardarConfigCreditoResponse> {
     return apiClient.put<GuardarConfigCreditoResponse>(
       `/cajas/${cajaId}/configuracion-credito`,

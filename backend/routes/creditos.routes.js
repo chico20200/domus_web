@@ -145,13 +145,12 @@ router.get("/socio/:socioId", requierePermiso("datos.ver"), async (req, res) => 
 router.post("/", requierePermiso("movimientos.registrar"), async (req, res) => {
   const { cajaId } = req.params
 
-  const { socio_id, monto_solicitado, tasa_interes, plazo_meses } = req.body
+  // La tasa no se recibe: es la de la caja, que pone la base (037, revisión del 11 dic)
+  const { socio_id, monto_solicitado, plazo_meses } = req.body
   if (!socio_id) return res.status(400).json({ error: "Elige el socio" })
-  // Los límites (tasa hasta 100 %, plazo hasta 120 meses) los revisa también la base (005)
+  // Los límites (plazo hasta 120 meses) los revisa también la base (005)
   const problema =
     errorMonto(monto_solicitado) ||
-    errorMonto(tasa_interes, "La tasa") ||
-    (Number(tasa_interes) > 100 ? "La tasa anual va de 0,01 % a 100 %" : "") ||
     errorEntero(plazo_meses, 1, 120, "El plazo es un número entero de 1 a 120 meses")
   if (problema) return res.status(400).json({ error: problema })
 
@@ -166,15 +165,14 @@ router.post("/", requierePermiso("movimientos.registrar"), async (req, res) => {
 
   if (!socio) return res.status(404).json({ error: "Socio no encontrado en esta caja" })
 
-  // El total, la cuota y el saldo los calcula la base con interés simple (migración 005),
-  // y la solicitud nace pendiente
+  // La tasa la toma la base de la caja (037); el total, la cuota y el saldo los calcula
+  // con interés simple (005), y la solicitud nace pendiente
   const { data, error } = await req.db
     .from("creditos")
     .insert({
       caja_id: cajaId,
       socio_id,
       monto_solicitado: Number(monto_solicitado),
-      tasa_interes: Number(tasa_interes),
       plazo_meses: Number(plazo_meses),
     })
     .select()

@@ -74,9 +74,8 @@ export const AYUDA: Record<ConceptoAyuda, TextoAyuda> = {
   crearCredito: {
     titulo: "Solicitar un crédito",
     que: "Es un préstamo de la caja a uno de sus socios. Solo se otorga entre socios de la misma caja, con el dinero que ahorran todos.",
-    pasa: "La solicitud queda pendiente hasta que el tesorero la apruebe o la rechace con un motivo, que el socio puede ver. El plazo es el número de meses para devolverlo: el monto con su interés se divide en cuotas mensuales iguales, cada una con una parte de capital y una de interés. Esa es la tabla de amortización.",
-    necesitas:
-      "La ficha del socio, el monto, la tasa de interés anual que cobra la caja y el plazo en meses.",
+    pasa: "La solicitud queda pendiente hasta que el tesorero la apruebe o la rechace con un motivo, que el socio puede ver. Lleva la tasa de interés anual de la caja, que fija el coordinador en Configuración. El plazo es el número de meses para devolverlo: el monto con su interés se divide en cuotas mensuales iguales, cada una con una parte de capital y una de interés. Esa es la tabla de amortización.",
+    necesitas: "La ficha del socio, el monto y el plazo en meses.",
   },
   aprobarCredito: {
     titulo: "Aprobar un crédito",
