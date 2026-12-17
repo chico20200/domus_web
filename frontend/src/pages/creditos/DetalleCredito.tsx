@@ -14,7 +14,7 @@ import { TablaAmortizacion } from "../../components/TablaAmortizacion"
 import { useNotif } from "../../context/NotifContext"
 import { creditosService } from "../../api/creditos.service"
 import { pagosService } from "../../api/pagos.service"
-import { adjuntarTrasRegistrar } from "../../api/comprobantes.service"
+import { registrarConComprobante } from "../../api/comprobantes.service"
 import { BotonComprobante } from "../../components/BotonComprobante"
 import type { AdelantoResponse, PagoCredito, TipoPago } from "../../api/pagos.types"
 import { fecha, moneda, porcentaje } from "../../lib/format"
@@ -23,6 +23,7 @@ import { EN_CURSO, estadoCredito, nombreSocio, numeroCredito } from "../../lib/c
 import { InfoTip } from "../../components/InfoTip"
 import { AYUDA } from "../../lib/ayuda"
 import { RechazarSolicitudModal } from "./RechazarSolicitudModal"
+import { AprobarModal } from "./AprobarModal"
 
 /**
  * Detalle de un crédito: cifras, aprobación o rechazo, pagos, pago adelantado e historial.
@@ -50,7 +51,7 @@ export function DetalleCredito({
   onVolver,
   onCambio,
 }: Props) {
-  const { toast, confirm } = useNotif()
+  const { toast } = useNotif()
 
   const cargar = useCallback(async () => {
     const [detalle, proxima] = await Promise.all([
@@ -67,6 +68,7 @@ export function DetalleCredito({
   const [verAdelanto, setVerAdelanto] = useState(false)
   const [verTabla, setVerTabla] = useState(false)
   const [verRechazo, setVerRechazo] = useState(false)
+  const [verAprobar, setVerAprobar] = useState(false)
 
   async function actualizar() {
     await recargar()
@@ -92,44 +94,22 @@ export function DetalleCredito({
   const totalInteres = pagos.reduce((s, p) => s + Number(p.monto_interes), 0)
   const activo = EN_CURSO.includes(c.estado)
 
-  async function aprobar() {
-    const ok = await confirm({
-      titulo: `¿Aprobar el crédito de ${socio}?`,
-      mensaje: `Se desembolsan ${moneda(c.monto_solicitado)} con fecha de hoy y se fijan los vencimientos de las ${c.plazo_meses} cuotas. Después de aprobarlo ya no se puede editar.`,
-      labelOk: "Aprobar y desembolsar",
-    })
-    if (!ok) return
-    setProcesando(true)
-    try {
-      await creditosService.aprobar(cajaId, c.id)
-      await actualizar()
-      toast("exito", "Crédito aprobado y desembolsado")
-    } catch (err) {
-      toast("error", err instanceof Error ? err.message : "No se pudo aprobar el crédito")
-    } finally {
-      setProcesando(false)
-    }
-  }
-
-  async function pagar(foto: Blob | null) {
+  async function pagar(foto: Blob) {
     if (!pagoPorConfirmar) return
     setProcesando(true)
     try {
-      const res = await pagosService.registrarPago(cajaId, c.id, pagoPorConfirmar)
-      const aviso = await adjuntarTrasRegistrar(
-        { tipo: "pago", cajaId, creditoId: c.id, id: res.pago.id },
-        foto,
+      const tipo = pagoPorConfirmar
+      const res = await registrarConComprobante(cajaId, { socioId: c.socio_id }, foto, (ruta) =>
+        pagosService.registrarPago(cajaId, c.id, tipo, ruta),
       )
       setPagoPorConfirmar(null)
       await actualizar()
-      if (aviso) toast("advertencia", aviso)
-      else
-        toast(
-          "exito",
-          res.credito_pagado
-            ? "Pago registrado. El crédito quedó pagado por completo."
-            : `Pago de ${moneda(res.desglose.total)} registrado`,
-        )
+      toast(
+        "exito",
+        res.credito_pagado
+          ? "Pago registrado. El crédito quedó pagado por completo."
+          : `Pago de ${moneda(res.desglose.total)} registrado`,
+      )
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "No se pudo registrar el pago")
     } finally {
@@ -137,18 +117,15 @@ export function DetalleCredito({
     }
   }
 
-  async function abonar(monto: number, motivo: string, foto: Blob | null) {
+  async function abonar(monto: number, motivo: string, foto: Blob) {
     setProcesando(true)
     try {
-      const res = await pagosService.abonar(cajaId, c.id, monto, motivo)
-      const aviso = await adjuntarTrasRegistrar(
-        { tipo: "pago", cajaId, creditoId: c.id, id: res.pago.id },
-        foto,
+      const res = await registrarConComprobante(cajaId, { socioId: c.socio_id }, foto, (ruta) =>
+        pagosService.abonar(cajaId, c.id, monto, motivo, ruta),
       )
       setVerAbono(false)
       await actualizar()
-      if (aviso) toast("advertencia", aviso)
-      else if (res.credito_pagado) toast("exito", "Abono registrado. El crédito quedó pagado.")
+      if (res.credito_pagado) toast("exito", "Abono registrado. El crédito quedó pagado.")
       else if (res.resta_en_cuota.total > 0.001)
         toast(
           "info",
@@ -162,22 +139,16 @@ export function DetalleCredito({
     }
   }
 
-  async function adelantar(monto: number, foto: Blob | null) {
+  async function adelantar(monto: number, foto: Blob) {
     setProcesando(true)
     try {
-      const res = await pagosService.adelantar(cajaId, c.id, monto)
-      // Una foto para todo el adelanto: se une a cada pago que lo forma
-      let aviso: string | null = null
-      for (const p of res.pagos) {
-        aviso ??= await adjuntarTrasRegistrar(
-          { tipo: "pago", cajaId, creditoId: c.id, id: p.id },
-          foto,
-        )
-      }
+      // Una foto para todo el adelanto: la base la pone en cada pago que lo forma
+      const res = await registrarConComprobante(cajaId, { socioId: c.socio_id }, foto, (ruta) =>
+        pagosService.adelantar(cajaId, c.id, monto, ruta),
+      )
       setVerAdelanto(false)
       await actualizar()
-      if (aviso) toast("advertencia", aviso)
-      else toast("exito", resumenAdelanto(res))
+      toast("exito", resumenAdelanto(res))
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "No se pudo registrar el pago adelantado")
     } finally {
@@ -220,8 +191,8 @@ export function DetalleCredito({
               <Button
                 label="Aprobar y desembolsar"
                 icon={CircleCheck}
-                loading={procesando}
-                onClick={aprobar}
+                disabled={procesando}
+                onClick={() => setVerAprobar(true)}
               />
               <InfoTip ayuda={AYUDA.aprobarCredito} />
             </span>
@@ -233,6 +204,15 @@ export function DetalleCredito({
               icon={CircleX}
               disabled={procesando}
               onClick={() => setVerRechazo(true)}
+            />
+          )}
+          {c.comprobante_desembolso && (
+            <BotonComprobante
+              destino={{ tipo: "desembolso", cajaId, creditoId: c.id }}
+              tiene
+              puedeAdjuntar={false}
+              descripcion="del desembolso"
+              label="Ver foto del desembolso"
             />
           )}
           <Button
@@ -435,6 +415,22 @@ export function DetalleCredito({
           procesando={procesando}
           onConfirmar={adelantar}
           onCancelar={() => setVerAdelanto(false)}
+        />
+      )}
+      {verAprobar && (
+        <AprobarModal
+          cajaId={cajaId}
+          creditoId={c.id}
+          socioId={c.socio_id}
+          nombreSocio={socio}
+          monto={Number(c.monto_solicitado)}
+          plazoMeses={c.plazo_meses}
+          onCerrar={() => setVerAprobar(false)}
+          onAprobado={async () => {
+            setVerAprobar(false)
+            await actualizar()
+            toast("exito", "Crédito aprobado y desembolsado")
+          }}
         />
       )}
       {verRechazo && (

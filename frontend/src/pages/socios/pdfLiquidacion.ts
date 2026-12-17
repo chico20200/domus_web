@@ -1,13 +1,15 @@
 import jsPDF from "jspdf"
 import autoTable from "jspdf-autotable"
-import type { LiquidacionGuardada } from "../../api/salida.types"
-import { fecha, moneda } from "../../lib/format"
+import type { Liquidacion, LiquidacionGuardada } from "../../api/salida.types"
+import { fecha, hoyISO, moneda } from "../../lib/format"
 
 /*
  * PDF de la liquidación de salida (Etapa 7, T7; especificaciones §12): lo que recibe, lo
  * que se le retiene por cada crédito y espacio para firmar. Se arma con la liquidación
  * guardada (su `detalle` es lo que se vio al registrarla), así que se puede volver a
- * descargar igual desde el historial.
+ * descargar igual desde el historial. Desde la Etapa 11 se descarga antes de registrar,
+ * armada desde la vista previa (desdeVistaPrevia): se firma, se fotografía y la foto
+ * viaja con el registro.
  *
  * Cada texto dice solo lo que pasó (E9-T6, C-09): lo retenido aparece solo si hubo deuda,
  * el interés no cobrado solo si lo hubo, y el interés del ciclo solo si recibió alguno.
@@ -170,7 +172,7 @@ export function armarPdfLiquidacion(l: LiquidacionGuardada, nombreCaja: string):
     doc.setFontSize(7)
     doc.setTextColor(85)
     doc.text(
-      `Liquidación registrada el ${fecha(l.created_at)} · Generado el ${fecha(new Date())} · DOMUS${paginas > 1 ? ` · Página ${p} de ${paginas}` : ""}`,
+      `${l.created_at ? `Liquidación registrada el ${fecha(l.created_at)} · ` : ""}Generado el ${fecha(new Date())} · DOMUS${paginas > 1 ? ` · Página ${p} de ${paginas}` : ""}`,
       MARGEN,
       doc.internal.pageSize.height - 8,
     )
@@ -180,6 +182,33 @@ export function armarPdfLiquidacion(l: LiquidacionGuardada, nombreCaja: string):
 
 export function descargarLiquidacion(l: LiquidacionGuardada, nombreCaja: string) {
   armarPdfLiquidacion(l, nombreCaja).save(archivoLiquidacion(l))
+}
+
+/**
+ * La liquidación como quedará guardada, armada desde la vista previa para firmarla antes
+ * de registrar: las mismas cifras y el mismo detalle que guarda el backend (planDeSalida),
+ * con la fecha de hoy. Si las cifras cambian, el backend responde 409 y hay que firmar otra.
+ */
+export function desdeVistaPrevia(liq: Liquidacion): LiquidacionGuardada {
+  return {
+    id: "",
+    fecha: hoyISO(),
+    ahorros: liq.ahorros,
+    interes: liq.interes?.monto ?? 0,
+    deuda: liq.deuda,
+    interes_condonado: liq.creditos.reduce((s, c) => sumar(s, c.interes_condonado), 0),
+    neto: liq.neto,
+    ciclo_numero: liq.interes?.ciclo.numero ?? null,
+    tipo_reparto: liq.interes?.tipo ?? null,
+    detalle: {
+      socio: liq.socio,
+      cuentas: liq.cuentas,
+      creditos: liq.creditos,
+      solicitudes: liq.solicitudes,
+      interes: liq.interes,
+    },
+    created_at: "",
+  }
 }
 
 /**

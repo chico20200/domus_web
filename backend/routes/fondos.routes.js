@@ -10,6 +10,7 @@ const verifyToken = require("../middlewares/auth.middleware")
 const { requierePermiso } = require("../middlewares/permisos.middleware")
 const { responderError } = require("../utils/errores")
 const { errorMonto } = require("../utils/validacion")
+const { exigirComprobante, enviarEnlace } = require("../utils/comprobantes")
 
 router.use(verifyToken)
 
@@ -98,7 +99,9 @@ router.get("/:fondoId/movimientos", requierePermiso("datos.ver"), async (req, re
 
   const { data, error } = await req.db
     .from("movimientos_fondo")
-    .select("id, tipo, monto, saldo_anterior, saldo_posterior, descripcion, fecha, created_at")
+    .select(
+      "id, tipo, monto, saldo_anterior, saldo_posterior, descripcion, fecha, created_at, comprobante",
+    )
     .eq("fondo_id", fondoId)
     .eq("caja_id", cajaId)
     .order("created_at", { ascending: false })
@@ -118,6 +121,7 @@ router.get("/:fondoId/movimientos", requierePermiso("datos.ver"), async (req, re
 // ─────────────────────────────────────────────
 // POST /api/cajas/:cajaId/fondos/:fondoId/deposito   { monto, descripcion }
 // POST /api/cajas/:cajaId/fondos/:fondoId/retiro     { monto, descripcion }
+// Los dos llevan { comprobante }: la ruta de la foto ya subida (038, obligatoria)
 // ─────────────────────────────────────────────
 function registrar(tipo) {
   const exito = tipo === "deposito" ? "Depósito registrado" : "Retiro registrado"
@@ -131,6 +135,7 @@ function registrar(tipo) {
       p_tipo: tipo,
       p_monto: Number(req.body.monto),
       p_descripcion: texto(req.body?.descripcion),
+      p_comprobante: req.comprobante,
     })
     if (error) return responderError(res, error)
 
@@ -143,7 +148,38 @@ function registrar(tipo) {
   }
 }
 
-router.post("/:fondoId/deposito", requierePermiso("movimientos.registrar"), registrar("deposito"))
-router.post("/:fondoId/retiro", requierePermiso("movimientos.registrar"), registrar("retiro"))
+router.post(
+  "/:fondoId/deposito",
+  requierePermiso("movimientos.registrar"),
+  exigirComprobante,
+  registrar("deposito"),
+)
+router.post(
+  "/:fondoId/retiro",
+  requierePermiso("movimientos.registrar"),
+  exigirComprobante,
+  registrar("retiro"),
+)
+
+// ─────────────────────────────────────────────
+// GET /api/cajas/:cajaId/fondos/:fondoId/movimientos/:movimientoId/comprobante
+// Enlace firmado y corto para ver la foto (038)
+// ─────────────────────────────────────────────
+router.get(
+  "/:fondoId/movimientos/:movimientoId/comprobante",
+  requierePermiso("datos.ver"),
+  async (req, res) => {
+    const { cajaId, fondoId, movimientoId } = req.params
+    const { data: mov } = await req.db
+      .from("movimientos_fondo")
+      .select("comprobante")
+      .eq("id", movimientoId)
+      .eq("fondo_id", fondoId)
+      .eq("caja_id", cajaId)
+      .maybeSingle()
+    if (!mov) return res.status(404).json({ error: "Movimiento no encontrado" })
+    return enviarEnlace(req, res, mov.comprobante)
+  },
+)
 
 module.exports = router

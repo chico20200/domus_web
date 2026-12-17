@@ -24,8 +24,8 @@ interface Props {
   creditoId: string
   tipo: TipoPago
   nombreSocio?: string
-  /** foto: la del comprobante, opcional; se sube después de registrar el pago */
-  onConfirmar: (foto: Blob | null) => void
+  /** foto: la del comprobante, obligatoria (038); se sube antes de registrar el pago */
+  onConfirmar: (foto: Blob) => void
   onCancelar: () => void
   procesando?: boolean
 }
@@ -70,7 +70,12 @@ export function ConfirmarPagoModal({
         <>
           <Button label={puedePagar ? "Cancelar" : "Cerrar"} variant="ghost" onClick={onCancelar} />
           {puedePagar && (
-            <Button label="Confirmar pago" loading={procesando} onClick={() => onConfirmar(foto)} />
+            <Button
+              label="Confirmar pago"
+              loading={procesando}
+              disabled={!foto}
+              onClick={() => foto && onConfirmar(foto)}
+            />
           )}
         </>
       }

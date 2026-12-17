@@ -63,7 +63,10 @@ export function CreditoCaja({ cajaId }: { cajaId: string }) {
       setEditando(false)
       toast("exito", r.message)
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "No se pudieron guardar las reglas de crédito")
+      toast(
+        "error",
+        err instanceof Error ? err.message : "No se pudieron guardar las reglas de crédito",
+      )
     } finally {
       setGuardando(false)
     }

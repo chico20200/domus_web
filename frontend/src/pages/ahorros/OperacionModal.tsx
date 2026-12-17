@@ -5,13 +5,14 @@ import { Button } from "../../components/Button"
 import { TextField } from "../../components/TextField"
 import { CampoComprobante } from "../../components/CampoComprobante"
 import { ahorrosService } from "../../api/ahorros.service"
-import { adjuntarTrasRegistrar } from "../../api/comprobantes.service"
+import { registrarConComprobante } from "../../api/comprobantes.service"
 import { moneda } from "../../lib/format"
 
 /**
  * Depósito o retiro en una cuenta (HU-O03). Dos pasos en el mismo modal: primero el monto
  * y la descripción; después un resumen con el saldo que quedará, que hay que confirmar
- * antes de guardar. Un movimiento registrado no se puede deshacer.
+ * antes de guardar. Un movimiento registrado no se puede deshacer. La foto del comprobante
+ * es obligatoria (038): sin ella no se pasa a la revisión.
  */
 
 export type TipoOperacion = "deposito" | "retiro"
@@ -20,12 +21,13 @@ interface Props {
   tipo: TipoOperacion
   cajaId: string
   cuentaId: string
+  /** Titular de la cuenta: la foto va a su carpeta */
+  socioId: string
   numeroCuenta: string
   titular: string
   saldo: number
   onCerrar: () => void
-  /** aviso: si la foto del comprobante no se pudo guardar (el movimiento sí quedó) */
-  onHecho: (aviso: string | null) => void | Promise<void>
+  onHecho: () => void | Promise<void>
 }
 
 const TEXTOS: Record<TipoOperacion, { titulo: string; verbo: string; confirmar: string }> = {
@@ -37,6 +39,7 @@ export function OperacionModal({
   tipo,
   cajaId,
   cuentaId,
+  socioId,
   numeroCuenta,
   titular,
   saldo,
@@ -51,6 +54,7 @@ export function OperacionModal({
   const [revisando, setRevisando] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [foto, setFoto] = useState<Blob | null>(null)
+  const [errorFoto, setErrorFoto] = useState("")
 
   const m = Number(monto)
   const saldoDespues = +(tipo === "deposito" ? saldo + m : saldo - m).toFixed(2)
@@ -64,20 +68,20 @@ export function OperacionModal({
     if (tipo === "retiro" && m > saldo) {
       return setErrorMonto(`El saldo disponible es ${moneda(saldo)}`)
     }
+    if (!foto) return setErrorFoto("Agrega la foto del comprobante")
     setRevisando(true)
   }
 
   async function guardar() {
+    if (!foto) return
     setGuardando(true)
     setErrorGeneral("")
     try {
       const fn = tipo === "deposito" ? ahorrosService.depositar : ahorrosService.retirar
-      const res = await fn(cajaId, cuentaId, m, descripcion.trim())
-      const aviso = await adjuntarTrasRegistrar(
-        { tipo: "movimiento", cajaId, cuentaId, id: res.transaccion.id },
-        foto,
+      await registrarConComprobante(cajaId, { socioId }, foto, (ruta) =>
+        fn(cajaId, cuentaId, m, ruta, descripcion.trim()),
       )
-      await onHecho(aviso)
+      await onHecho()
     } catch (err) {
       setErrorGeneral(err instanceof Error ? err.message : "No se pudo registrar el movimiento")
       setRevisando(false)
@@ -183,7 +187,14 @@ export function OperacionModal({
           hint="Opcional. Aparece en el historial de la cuenta."
           maxLength={120}
         />
-        <CampoComprobante valor={foto} onCambio={setFoto} />
+        <CampoComprobante
+          valor={foto}
+          onCambio={(f) => {
+            setFoto(f)
+            setErrorFoto("")
+          }}
+          error={errorFoto}
+        />
       </Form>
     </Modal>
   )

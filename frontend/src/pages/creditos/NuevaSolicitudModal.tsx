@@ -173,9 +173,7 @@ export function NuevaSolicitudModal({
           {estimacion && (
             <>
               <dt className="text-secondary">Interés total</dt>
-              <dd className="text-right text-primary tabular-nums">
-                {moneda(estimacion.interes)}
-              </dd>
+              <dd className="text-right text-primary tabular-nums">{moneda(estimacion.interes)}</dd>
               <dt className="text-secondary">Total a pagar</dt>
               <dd className="text-right text-primary tabular-nums">{moneda(estimacion.total)}</dd>
               <dt className="text-secondary">Cuota mensual aproximada</dt>

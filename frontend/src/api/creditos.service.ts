@@ -55,12 +55,15 @@ export const creditosService = {
     return apiClient.post<CreateCreditoResponse>(`/cajas/${cajaId}/creditos`, data)
   },
 
+  /** comprobante: la ruta de la foto del desembolso ya subida (038, obligatoria) */
   async aprobar(
     cajaId: string,
     creditoId: string,
+    comprobante: string,
     fecha_desembolso?: string,
   ): Promise<CreateCreditoResponse> {
     return apiClient.put<CreateCreditoResponse>(`/cajas/${cajaId}/creditos/${creditoId}/aprobar`, {
+      comprobante,
       fecha_desembolso,
     })
   },

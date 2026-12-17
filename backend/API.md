@@ -57,6 +57,8 @@ Las escrituras que tocan dos tablas son funciones de Postgres, todo o nada:
 | `POST /api/cajas/:id/fondos`, `PUT …/:fondoId`  | `crear_fondo`, `editar_fondo`                       |
 | `PUT …/fondos/:fondoId/estado`                   | `cambiar_estado_fondo`                              |
 | `POST …/fondos/:fondoId/deposito`, `/retiro`     | `registrar_movimiento_fondo`                        |
+| `PUT /creditos/:id/aprobar`                      | `aprobar_credito` (foto del desembolso, 038)        |
+| `POST /socios/:id/salida`                        | `registrar_salida`                                  |
 
 Errores que pueden devolver además de los de cada ruta:
 
@@ -546,20 +548,20 @@ Abre una nueva cuenta de ahorro (saldo inicial 0, número de cuenta autogenerado
 
 ### POST /api/cajas/:cajaId/cuentas/:cuentaId/deposito
 
-Registra un depósito y actualiza el saldo.
+Registra un depósito y actualiza el saldo. Lleva la foto del comprobante (ver 8.1).
 
 - Rol mínimo: `tesorero`
-- Body: `{ monto, descripcion? }`
+- Body: `{ monto, comprobante, descripcion? }`
 - 200: `{ message, transaccion, saldo_anterior, saldo_posterior }`
 - 400: `{ error }` si el monto es inválido o la cuenta no está activa
 - 404: `{ error: 'Cuenta no encontrada' }`
 
 ### POST /api/cajas/:cajaId/cuentas/:cuentaId/retiro
 
-Registra un retiro, validando saldo suficiente.
+Registra un retiro, validando saldo suficiente. Lleva la foto del comprobante (ver 8.1).
 
 - Rol mínimo: `tesorero`
-- Body: `{ monto, descripcion? }`
+- Body: `{ monto, comprobante, descripcion? }`
 - 200: `{ message, transaccion, saldo_anterior, saldo_posterior }`
 - 400: `{ error }` si el monto es inválido, la cuenta no está activa, o el saldo es insuficiente
 - 404: `{ error: 'Cuenta no encontrada' }`
@@ -683,13 +685,17 @@ Crea una solicitud de crédito (estado `pendiente`) con la tasa de interés de l
 
 ### PUT /api/cajas/:cajaId/creditos/:creditoId/aprobar
 
-Aprueba una solicitud pendiente: fija fecha de desembolso/vencimiento y pasa a estado `activo`.
+Aprueba una solicitud pendiente con la foto del desembolso (038, obligatoria; ver 8.1): fija fecha de desembolso/vencimiento y pasa a estado `activo`. Lo hace `aprobar_credito`; un trigger impide aprobar con un `update` directo.
 
 - Rol mínimo: `tesorero`
-- Body: `{ fecha_desembolso? }` (default: hoy)
-- 200: `{ message, credito }`
-- 400: `{ error: 'Sólo se pueden aprobar solicitudes pendientes' }`
+- Body: `{ comprobante, fecha_desembolso? }` (default: hoy)
+- 200: `{ message, credito }` (con `comprobante_desembolso`)
+- 400: `{ error: 'Falta la foto del comprobante' }`, la foto no vale (ver 8.1) o `{ error: 'Sólo se pueden aprobar solicitudes pendientes' }`
 - 404: `{ error: 'Crédito no encontrado' }`
+
+### GET /api/cajas/:cajaId/creditos/:creditoId/desembolso/comprobante
+
+Enlace firmado para ver la foto del desembolso (038). Permiso `caja.ver`: el socio, solo la de sus propios créditos. 200 `{ url, vence_en: 300 }`; 404 si el crédito no existe o no tiene foto.
 
 ### PUT /api/cajas/:cajaId/creditos/:creditoId/rechazar
 
@@ -729,7 +735,7 @@ Los pagos del crédito, por número de cuota.
 Paga la cuota corriente: completa, solo el capital o solo el interés que le falta.
 
 - Rol mínimo: `tesorero` (permiso `movimientos.registrar`)
-- Body: `{ tipo_pago }`: `completo` (lo que falte de los dos; también si no se envía), `solo_capital` o `solo_interes`. El monto no se envía: lo calcula el servidor
+- Body: `{ tipo_pago, comprobante }`: `comprobante` es la ruta de la foto ya subida (ver 8.1). `tipo_pago`: `completo` (lo que falte de los dos; también si no se envía), `solo_capital` o `solo_interes`. El monto no se envía: lo calcula el servidor
 - 201: `{ message, pago, desglose: { cuota, capital, interes, total }, saldo_pendiente, credito_pagado }`
 - 400: `{ error }`: "Este crédito ya está pagado", "Solo se registran pagos de créditos activos" (pendiente o rechazado), "Todas las cuotas ya están pagadas", "El capital de la cuota N ya está pagado", "El interés de la cuota N ya está pagado" o "No hay nada pendiente por pagar en esta cuota"
 - 404: `{ error: 'Crédito no encontrado' }`
@@ -749,7 +755,7 @@ Cuánto falta de la cuota corriente, las cuotas atrasadas y si se puede adelanta
 Abono parcial de monto libre a la cuota corriente: primero al capital y lo que sobra al interés. Se acepta también en un crédito `vencido`.
 
 - Rol mínimo: `tesorero` (permiso `movimientos.registrar`)
-- Body: `{ monto, motivo }`. `monto` mayor que 0 con hasta dos decimales y no mayor que lo que falta de la cuota
+- Body: `{ monto, motivo, comprobante }`. `monto` mayor que 0 con hasta dos decimales y no mayor que lo que falta de la cuota
 - 201: `{ message, pago, aplicado: { cuota, capital, interes, total }, resta_en_cuota: { capital, interes, total }, saldo_pendiente, credito_pagado }`
 - 400: `{ error }`: "El monto debe ser mayor a 0", "El monto admite hasta dos decimales", "Escribe el motivo del abono", "Solo se puede abonar a un crédito activo", "No hay cuotas pendientes" o "El abono excede lo pendiente de la cuota N ($X). Usa el pago completo de cuota."
 - 404: `{ error: 'Crédito no encontrado' }`
@@ -760,15 +766,35 @@ Abono parcial de monto libre a la cuota corriente: primero al capital y lo que s
 Pago adelantado por monto (en pantalla, "Registrar pago adelantado"; T30). Reglas, respuesta y errores en "Pago adelantado por monto", al comienzo.
 
 - Rol mínimo: `tesorero` (permiso `movimientos.registrar`)
-- Body: `{ monto }`
+- Body: `{ monto, comprobante }`. Una sola foto para todo el adelanto: queda en cada pago que lo forma
 - 201: `{ pagos, capital_pagado, interes_condonado, cuotas_adelantadas, cuota_a_medias, saldo_pendiente, credito_pagado }`
 - 400: monto no válido, mayor que el máximo, o el `motivo` de `proxima-cuota`. 404: el crédito no existe
 
 ---
 
-## 8.1 Comprobantes (foto de un depósito, retiro o pago)
+## 8.1 Comprobantes (foto de un movimiento de dinero)
 
-La foto es opcional y se agrega después de registrar el movimiento: el frontend registra primero y luego sube la foto; si la subida falla, el movimiento queda igual y la foto se puede agregar desde el historial. Un registro tiene a lo sumo una foto y no se cambia ni se quita.
+**Desde la Etapa 11 (migración `038`) la foto es obligatoria y va antes que el dinero.** Llevan foto: depósito y retiro de ahorro, pago de cuota, abono, pago adelantado, depósito y retiro de un fondo, aprobación de un crédito (desembolso) y la salida de un socio cuando mueve dinero (`pide_comprobante` en la vista previa). No la llevan la importación desde Excel ni el traspaso del sobrante del ciclo a un fondo.
+
+1. El frontend sube la foto con `POST /api/cajas/:cajaId/comprobantes?carpeta=…` y recibe `{ ruta }`.
+2. Manda el registro con `comprobante: ruta` en el JSON de siempre.
+3. La función de la base la valida con `private.validar_comprobante` y guarda todo junto. Sin foto válida no se registra nada.
+
+Errores de la foto (400): `Falta la foto del comprobante` (no vino; lo responde ya el backend), `La foto no corresponde a este registro` (otra caja, otro socio u otro fondo), `La foto no se encuentra` o `Esta foto ya está en otro registro` (por ejemplo, un doble envío). Si el registro responde con cualquier error (400, 404, 409…), el backend borra la foto con la clave de servicio, salvo que algún registro ya la use (`borrarComprobante`, `utils/comprobantes.js`).
+
+### POST /api/cajas/:cajaId/comprobantes
+
+Sube la foto antes de registrar el dinero.
+
+- Rol mínimo: `tesorero` (permiso `movimientos.registrar`). La caja tiene que estar activa.
+- Query: `carpeta=socio:<uuid>` (ahorro, pagos, desembolso y liquidación: el socio del registro) o `carpeta=fondo:<uuid>` (movimientos de un fondo). La ruta la arma el backend: `{caja}/{socio}/{uuid}.jpg` o `{caja}/fondos/{fondo}/{uuid}.jpg`.
+- Body: la imagen tal cual, como abajo (JPEG, PNG o WebP, hasta 5 MB).
+- 201: `{ ruta }`
+- 400: `{ error: 'Indica de quién es la foto' }` o la imagen no vale. 403: Storage la rechaza. 404: `Socio no encontrado` o `Fondo no encontrado` en esta caja. 413: pesa más de 5 MB.
+
+### Fotos de registros viejos
+
+Los registros anteriores a la `038` pueden no tener foto, y se quedan así. Se les puede agregar una después:
 
 La foto se guarda en el bucket privado `comprobantes`, en `{caja}/{socio}/{uuid}.jpg` (migración 010). Se sube con el token de la persona, así que las políticas del bucket deciden quién puede. Luego `adjuntar_comprobante` (migración 011) la une al registro: comprueba que la ruta sea de esa caja y ese socio, que el archivo exista y que el registro aún no tenga foto. La columna `comprobante` de `transacciones` y `pagos_credito` guarda la ruta.
 
@@ -899,7 +925,8 @@ Las últimas 200 acciones, la más reciente primero: bloqueos y restablecimiento
 Vista previa de la liquidación de salida (Etapa 7, T3). No cambia nada; el cálculo está en `utils/liquidacion.js`.
 
 - Rol mínimo: `tesorero`
-- 200: `{ socio, cuentas, ahorros, interes, creditos, deuda, solicitudes, neto, puede_salir, impedimentos }`
+- 200: `{ socio, cuentas, ahorros, interes, creditos, deuda, solicitudes, neto, pide_comprobante, puede_salir, impedimentos }`
+  - `pide_comprobante`: la salida mueve dinero (ahorros, interés o deuda), así que pide la foto de la liquidación firmada (038).
   - `cuentas`: `[{ id, numero_cuenta, estado, saldo }]`; `ahorros` es la suma de sus saldos.
   - `interes`: `{ ciclo: { numero, label, inicio, fin }, tipo, monto, por_mes }`, lo que le toca del reparto del ciclo actual hasta hoy (el mismo cálculo de Reportes, `utils/repartoCiclo.js`), menos lo que ya se le entregó si salió antes en el mismo ciclo; `por_mes` es su detalle mes a mes en centavos exactos, que la liquidación guarda para fijarlo (T5). `null` si la caja no tiene configurado su periodo.
   - `creditos`: cada crédito en curso con `{ id, numero, capital_pendiente, interes_vencido, cuotas_vencidas, interes_condonado, deuda }`. `deuda` = capital pendiente + interés de las cuotas vencidas; `interes_condonado` es el de las cuotas que aún no vencen, que no se cobra.
@@ -911,12 +938,12 @@ Vista previa de la liquidación de salida (Etapa 7, T3). No cambia nada; el cál
 
 ### POST /api/cajas/:cajaId/socios/:socioId/salida
 
-Registra la salida (Etapa 7, T4). Vuelve a calcular la liquidación en el servidor y, si el neto coincide con el que vio la pantalla, la registra toda junta con `registrar_salida` (migración `021`): paga cada crédito en curso (cuotas vencidas con su interés; las demás solo capital, con el interés condonado), anula las solicitudes sin aprobar, retira de sus cuentas primero lo que pagó los créditos y después lo que se le entrega, cierra las cuentas, desactiva la ficha (fecha de salida y fin de su periodo), le quita el acceso a la caja si entraba con su cuenta (migración `022`; vuelve con un código de invitación) y guarda la liquidación (`detalle.acceso_retirado`). Nadie registra su propia salida, salvo el último socio activo de la caja, que además conserva el acceso para poder eliminarla (migración `025`).
+Registra la salida (Etapa 7, T4). Si la salida mueve dinero (`pide_comprobante`), lleva la foto de la liquidación firmada (038): el PDF se descarga de la vista previa, se firma y se fotografía antes de registrar. Vuelve a calcular la liquidación en el servidor y, si el neto coincide con el que vio la pantalla, la registra toda junta con `registrar_salida` (migración `021`): paga cada crédito en curso (cuotas vencidas con su interés; las demás solo capital, con el interés condonado), anula las solicitudes sin aprobar, retira de sus cuentas primero lo que pagó los créditos y después lo que se le entrega, cierra las cuentas, desactiva la ficha (fecha de salida y fin de su periodo), le quita el acceso a la caja si entraba con su cuenta (migración `022`; vuelve con un código de invitación) y guarda la liquidación (`detalle.acceso_retirado`). Nadie registra su propia salida, salvo el último socio activo de la caja, que además conserva el acceso para poder eliminarla (migración `025`).
 
 - Rol mínimo: `coordinador`
-- Body: `{ neto_esperado, ahorros_entregados: true, interes_entregado: true }`
+- Body: `{ neto_esperado, ahorros_entregados: true, interes_entregado: true, comprobante? }` (`comprobante` obligatorio si `pide_comprobante`)
 - 201: `{ message, liquidacion }`, la fila de `liquidaciones` (`ahorros`, `interes`, `ciclo_*`, `tipo_reparto`, `deuda`, `interes_condonado`, `neto`, `detalle`, `fecha`, …)
-- 400: falta marcar la lista (ahorros e interés entregados).
+- 400: falta marcar la lista (ahorros e interés entregados), o falta la foto o no vale (ver 8.1). La liquidación, los retiros y los pagos que crea guardan la ruta de la foto.
 - 409: `{ error, liquidacion }` si no puede salir (el primer impedimento) o si la liquidación cambió desde la vista previa (`liquidacion` trae las cifras nuevas). La base también responde 409 si un saldo, un crédito o una solicitud cambió, o si el plan no cubre todo el capital pendiente.
 
 Desde la migración `021`, `DELETE /socios/:socioId` (desactivar) responde 409 si la ficha tiene ahorros o créditos en curso: esa ficha sale con la liquidación. Desde T6 la pantalla ya no lo usa: toda salida va por la liquidación.
@@ -926,7 +953,11 @@ Desde la migración `021`, `DELETE /socios/:socioId` (desactivar) responde 409 s
 Historial de sus liquidaciones de salida (T6), la más reciente primero: una por cada vez que salió.
 
 - Rol mínimo: `tesorero`
-- 200: `{ liquidaciones: [{ id, fecha, ahorros, interes, deuda, interes_condonado, neto, ciclo_numero, tipo_reparto, detalle, created_at }] }`
+- 200: `{ liquidaciones: [{ id, fecha, ahorros, interes, deuda, interes_condonado, neto, ciclo_numero, tipo_reparto, detalle, created_at, comprobante }] }`
+
+### GET /api/cajas/:cajaId/socios/:socioId/salida/liquidaciones/:liquidacionId/comprobante
+
+Enlace firmado para ver la foto de la liquidación firmada (038). Rol mínimo `tesorero`. 200 `{ url, vence_en: 300 }`; 404 si la liquidación no existe o no tiene foto.
 
 ---
 
@@ -965,11 +996,15 @@ Cierra o abre un fondo. Permiso `fondos.gestionar`. Body `{ activo: boolean }`; 
 
 ### GET /api/cajas/:cajaId/fondos/:fondoId/movimientos
 
-El fondo y sus movimientos, el más reciente primero. Permiso `datos.ver`. 200: `{ fondo, movimientos }`. 404 si el fondo no es de la caja.
+El fondo y sus movimientos, el más reciente primero, con su `comprobante` (ruta o null). Permiso `datos.ver`. 200: `{ fondo, movimientos }`. 404 si el fondo no es de la caja.
+
+### GET /api/cajas/:cajaId/fondos/:fondoId/movimientos/:movimientoId/comprobante
+
+Enlace firmado para ver la foto de un movimiento del fondo (038). Permiso `datos.ver`. 200 `{ url, vence_en: 300 }`; 404 si no existe o no tiene foto.
 
 ### POST /api/cajas/:cajaId/fondos/:fondoId/deposito · POST /api/cajas/:cajaId/fondos/:fondoId/retiro
 
-Un depósito o un retiro. Permiso `movimientos.registrar`. Body `{ monto, descripcion }`; 201 `{ message, movimiento, saldo_anterior, saldo_posterior }`. 400 si el retiro supera el saldo; 409 si el fondo está cerrado.
+Un depósito o un retiro, con la foto del comprobante (038; ver 8.1, carpeta `fondo:<uuid>`). Permiso `movimientos.registrar`. Body `{ monto, descripcion, comprobante }`; 201 `{ message, movimiento, saldo_anterior, saldo_posterior }`. 400 si el retiro supera el saldo; 409 si el fondo está cerrado.
 
 ---
 
@@ -1025,6 +1060,7 @@ Copiado de `server.js`, en su orden. Express prueba los montajes de arriba abajo
 /api/cajas/:cajaId/reportes                    → reportes.routes.js
 /api/cajas/:cajaId/fondos                      → fondos.routes.js
 /api/cajas/:cajaId/pendientes                  → pendientes.routes.js
+/api/cajas/:cajaId/comprobantes                → comprobantes.routes.js (foto antes del registro, 038)
 /api/admin                                     → admin.routes.js
 ```
 

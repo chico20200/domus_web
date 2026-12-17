@@ -33,11 +33,12 @@ interface Props {
   creditoId: string
   nombreSocio?: string
   procesando?: boolean
-  onConfirmar: (monto: number, motivo: string, foto: Blob | null) => void
+  /** foto: la del comprobante, obligatoria (038); se sube antes de registrar */
+  onConfirmar: (monto: number, motivo: string, foto: Blob) => void
   onCancelar: () => void
 }
 
-type Errores = Partial<Record<"monto" | "motivo" | "otro", string>>
+type Errores = Partial<Record<"monto" | "motivo" | "otro" | "foto", string>>
 
 export function AbonoModal({
   cajaId,
@@ -87,8 +88,9 @@ export function AbonoModal({
       e.monto = `No puede superar lo pendiente de la cuota (${moneda(pendienteCuota)})`
     if (!motivoSel) e.motivo = "Elige el motivo del abono"
     else if (motivoSel === OTRO && !motivoOtro.trim()) e.otro = "Describe el motivo"
+    if (!foto) e.foto = "Agrega la foto del comprobante"
     setErrores(e)
-    if (Object.keys(e).length > 0) return
+    if (Object.keys(e).length > 0 || !foto) return
     onConfirmar(m, motivoSel === OTRO ? motivoOtro.trim() : motivoSel, foto)
   }
 
@@ -206,7 +208,14 @@ export function AbonoModal({
             />
           )}
 
-          <CampoComprobante valor={foto} onCambio={setFoto} />
+          <CampoComprobante
+            valor={foto}
+            onCambio={(f) => {
+              setFoto(f)
+              limpiar("foto")
+            }}
+            error={errores.foto}
+          />
 
           <p className="flex gap-2 text-xs text-secondary">
             <Info size={14} className="mt-px shrink-0" aria-hidden="true" />

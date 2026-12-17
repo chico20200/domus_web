@@ -44,6 +44,8 @@ export interface Liquidacion {
   /** Solicitudes sin aprobar: se anulan al salir */
   solicitudes: { id: string; numero: number; monto: number }[]
   neto: number
+  /** Mueve dinero (ahorros, interés o deuda): pide la foto de la liquidación firmada (038) */
+  pide_comprobante: boolean
   puede_salir: boolean
   impedimentos: { codigo: "inactivo" | "propia" | "deuda"; mensaje: string }[]
 }
@@ -52,6 +54,8 @@ export interface RegistrarSalidaRequest {
   neto_esperado: number
   ahorros_entregados: boolean
   interes_entregado: boolean
+  /** Ruta de la foto de la liquidación firmada, si pide_comprobante */
+  comprobante?: string
 }
 
 /** Una liquidación guardada (tabla liquidaciones) */
@@ -74,5 +78,8 @@ export interface LiquidacionGuardada {
     interes?: Liquidacion["interes"]
     acceso_retirado?: boolean
   }
+  /** Vacío en la que se arma de la vista previa, para firmar antes de registrar */
   created_at: string
+  /** Ruta de la foto de la liquidación firmada (038); null en las anteriores */
+  comprobante?: string | null
 }

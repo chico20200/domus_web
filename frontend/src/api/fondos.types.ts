@@ -22,6 +22,8 @@ export interface MovimientoFondo {
   descripcion: string
   fecha: string
   created_at: string
+  /** Ruta de la foto en el bucket (038); null en los movimientos anteriores y en el sobrante */
+  comprobante: string | null
 }
 
 export interface GetFondosResponse {

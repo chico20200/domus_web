@@ -7,6 +7,7 @@ const { calcularLiquidacion } = require("../utils/liquidacion")
 const { distribucionDelCiclo } = require("../utils/repartoCiclo")
 const { calcularCiclos } = require("../utils/ciclos")
 const { responderError } = require("../utils/errores")
+const { aceptarComprobante, enviarEnlace, FALTA } = require("../utils/comprobantes")
 
 router.use(verifyToken)
 
@@ -36,7 +37,7 @@ router.get("/liquidaciones", requierePermiso("datos.ver"), async (req, res) => {
   const { data, error } = await req.db
     .from("liquidaciones")
     .select(
-      "id, fecha, ahorros, interes, deuda, interes_condonado, neto, ciclo_numero, tipo_reparto, detalle, created_at",
+      "id, fecha, ahorros, interes, deuda, interes_condonado, neto, ciclo_numero, tipo_reparto, detalle, created_at, comprobante",
     )
     .eq("caja_id", cajaId)
     .eq("socio_id", socioId)
@@ -47,13 +48,15 @@ router.get("/liquidaciones", requierePermiso("datos.ver"), async (req, res) => {
 
 // ─────────────────────────────────────────────
 // POST /api/cajas/:cajaId/socios/:socioId/salida
-//   { neto_esperado, ahorros_entregados, interes_entregado }
+//   { neto_esperado, ahorros_entregados, interes_entregado, comprobante? }
 // Registra la salida (Etapa 7, T4): vuelve a calcular la liquidación aquí, sin fiarse de
 // lo que vio la pantalla, y si el neto es el mismo la registra toda junta con
 // registrar_salida (migración 021): pagos de los créditos, retiros, cuentas cerradas,
 // ficha inactiva y la liquidación guardada. Solo el coordinador.
+// Si la salida mueve dinero (pide_comprobante), lleva la foto de la liquidación firmada
+// (038): la ruta de la foto ya subida. Si algo falla, la foto se borra.
 // ─────────────────────────────────────────────
-router.post("/", requierePermiso("socios.eliminar"), async (req, res) => {
+router.post("/", requierePermiso("socios.eliminar"), aceptarComprobante, async (req, res) => {
   const { cajaId, socioId } = req.params
   const { neto_esperado, ahorros_entregados, interes_entregado } = req.body ?? {}
 
@@ -69,6 +72,9 @@ router.post("/", requierePermiso("socios.eliminar"), async (req, res) => {
     if (!liq.puede_salir) {
       return res.status(409).json({ error: liq.impedimentos[0].mensaje, liquidacion: liq })
     }
+    if (liq.pide_comprobante && !req.comprobante) {
+      return res.status(400).json({ error: FALTA })
+    }
     if (Number(neto_esperado) !== liq.neto) {
       return res.status(409).json({
         error:
@@ -80,7 +86,11 @@ router.post("/", requierePermiso("socios.eliminar"), async (req, res) => {
     const { data, error } = await req.db.rpc("registrar_salida", {
       p_caja: cajaId,
       p_socio: socioId,
-      p_plan: planDeSalida(liq, { ahorros_entregados, interes_entregado }),
+      p_plan: planDeSalida(liq, {
+        ahorros_entregados,
+        interes_entregado,
+        comprobante: req.comprobante,
+      }),
     })
     if (error) return responderError(res, error)
     return res.status(201).json({ message: "Salida registrada", liquidacion: data })
@@ -88,6 +98,27 @@ router.post("/", requierePermiso("socios.eliminar"), async (req, res) => {
     return responderError(res, err)
   }
 })
+
+// ─────────────────────────────────────────────
+// GET /api/cajas/:cajaId/socios/:socioId/salida/liquidaciones/:liquidacionId/comprobante
+// Enlace firmado y corto para ver la foto de la liquidación firmada (038)
+// ─────────────────────────────────────────────
+router.get(
+  "/liquidaciones/:liquidacionId/comprobante",
+  requierePermiso("datos.ver"),
+  async (req, res) => {
+    const { cajaId, socioId, liquidacionId } = req.params
+    const { data: liq } = await req.db
+      .from("liquidaciones")
+      .select("comprobante")
+      .eq("id", liquidacionId)
+      .eq("socio_id", socioId)
+      .eq("caja_id", cajaId)
+      .maybeSingle()
+    if (!liq) return res.status(404).json({ error: "Liquidación no encontrada" })
+    return enviarEnlace(req, res, liq.comprobante)
+  },
+)
 
 /** Lo que recibe registrar_salida: los saldos que se vieron, los pagos y el detalle */
 function planDeSalida(liq, checks) {

@@ -115,6 +115,8 @@ function calcularLiquidacion({ socio, cuentas, creditos, interes, acceso = {} })
     deuda: d(deuda),
     solicitudes,
     neto: d(neto),
+    // La salida que mueve dinero pide la foto de la liquidación firmada (038)
+    pide_comprobante: ahorros > 0 || interesCiclo > 0 || deudas.length > 0,
     puede_salir: impedimentos.length === 0,
     impedimentos,
   }

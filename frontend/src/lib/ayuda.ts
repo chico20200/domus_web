@@ -81,7 +81,8 @@ export const AYUDA: Record<ConceptoAyuda, TextoAyuda> = {
     titulo: "Aprobar un crédito",
     que: "Es el paso que convierte la solicitud en un préstamo entregado.",
     pasa: "Se registra el desembolso con la fecha de hoy y se fijan las fechas de las cuotas: cada una vence el último día de su mes. Desde ese momento el crédito no se puede editar.",
-    necesitas: "Revisar el monto, la tasa y el plazo, y tener el dinero para entregarlo al socio.",
+    necesitas:
+      "Revisar el monto, la tasa y el plazo, tener el dinero para entregarlo al socio y una foto del desembolso: el recibo firmado o el dinero entregado. Sin la foto no se aprueba.",
   },
   abonoPrepago: {
     titulo: "Formas de pago",
