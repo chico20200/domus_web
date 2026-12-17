@@ -7,7 +7,12 @@ const { fechaLocal } = require("../utils/fechas")
 const { analizarEstadoCredito, planAdelanto } = require("../utils/amortizacion")
 const { responderError } = require("../utils/errores")
 const { errorMonto } = require("../utils/validacion")
-const { leerImagen, subirYAdjuntar, enviarEnlace } = require("../utils/comprobantes")
+const {
+  leerImagen,
+  subirYAdjuntar,
+  enviarEnlace,
+  exigirComprobante,
+} = require("../utils/comprobantes")
 const { puedeVerDelSocio } = require("../utils/fichas")
 
 router.use(verifyToken)
@@ -35,7 +40,8 @@ router.get("/", requierePermiso("datos.ver"), async (req, res) => {
 // POST /api/cajas/:cajaId/creditos/:creditoId/pagos
 // Registra un pago de cuota separando capital e interés
 // ─────────────────────────────────────────────
-router.post("/", requierePermiso("movimientos.registrar"), async (req, res) => {
+// Lleva { comprobante }: la ruta de la foto ya subida (038, obligatoria)
+router.post("/", requierePermiso("movimientos.registrar"), exigirComprobante, async (req, res) => {
   const { cajaId, creditoId } = req.params
 
   const { tipo_pago } = req.body
@@ -110,6 +116,7 @@ router.post("/", requierePermiso("movimientos.registrar"), async (req, res) => {
     p_capital: montoCapital,
     p_interes: montoInteres,
     p_tipo: "cuota",
+    p_comprobante: req.comprobante,
     p_fecha: fechaLocal(),
   })
   if (error) return responderError(res, error)
@@ -201,161 +208,176 @@ function datosAdelanto(credito, adelanto) {
 // atrás. Las cuotas cubiertas enteras condonan su interés; la que queda a medias lo
 // conserva. Todo se registra junto (registrar_pago_adelantado, migración 013).
 // ─────────────────────────────────────────────
-router.post("/prepago", requierePermiso("movimientos.registrar"), async (req, res) => {
-  const { cajaId, creditoId } = req.params
+router.post(
+  "/prepago",
+  requierePermiso("movimientos.registrar"),
+  exigirComprobante,
+  async (req, res) => {
+    const { cajaId, creditoId } = req.params
 
-  const problemaMonto = errorMonto(req.body?.monto)
-  if (problemaMonto) return res.status(400).json({ error: problemaMonto })
-  const monto = Number(req.body.monto)
+    const problemaMonto = errorMonto(req.body?.monto)
+    if (problemaMonto) return res.status(400).json({ error: problemaMonto })
+    const monto = Number(req.body.monto)
 
-  const { data: credito } = await req.db
-    .from("creditos")
-    .select("*")
-    .eq("id", creditoId)
-    .eq("caja_id", cajaId)
-    .single()
-  if (!credito) return res.status(404).json({ error: "Crédito no encontrado" })
+    const { data: credito } = await req.db
+      .from("creditos")
+      .select("*")
+      .eq("id", creditoId)
+      .eq("caja_id", cajaId)
+      .single()
+    if (!credito) return res.status(404).json({ error: "Crédito no encontrado" })
 
-  const { data: pagos } = await req.db.from("pagos_credito").select("*").eq("credito_id", creditoId)
-  const adelanto = datosAdelanto(credito, analizarEstadoCredito(credito, pagos).adelanto)
-  if (!adelanto.disponible) return res.status(400).json({ error: adelanto.motivo })
+    const { data: pagos } = await req.db
+      .from("pagos_credito")
+      .select("*")
+      .eq("credito_id", creditoId)
+    const adelanto = datosAdelanto(credito, analizarEstadoCredito(credito, pagos).adelanto)
+    if (!adelanto.disponible) return res.status(400).json({ error: adelanto.motivo })
 
-  const partes = planAdelanto(adelanto.cuotas, monto)
-  if (!partes) {
-    return res.status(400).json({
-      error: `Se pueden adelantar hasta $${adelanto.maximo.toFixed(2)} de capital.`,
+    const partes = planAdelanto(adelanto.cuotas, monto)
+    if (!partes) {
+      return res.status(400).json({
+        error: `Se pueden adelantar hasta $${adelanto.maximo.toFixed(2)} de capital.`,
+      })
+    }
+
+    const { data: registro, error } = await req.db.rpc("registrar_pago_adelantado", {
+      p_caja: cajaId,
+      p_credito: creditoId,
+      p_saldo_esperado: parseFloat(credito.saldo_pendiente),
+      p_partes: partes,
+      p_comprobante: req.comprobante,
+      p_fecha: fechaLocal(),
     })
-  }
+    if (error) return responderError(res, error)
 
-  const { data: registro, error } = await req.db.rpc("registrar_pago_adelantado", {
-    p_caja: cajaId,
-    p_credito: creditoId,
-    p_saldo_esperado: parseFloat(credito.saldo_pendiente),
-    p_partes: partes,
-    p_fecha: fechaLocal(),
-  })
-  if (error) return responderError(res, error)
+    const enteras = partes.filter((p) => p.interes_condonado > 0).map((p) => p.numero_cuota)
+    const aMedias = partes.find((p) => p.interes_condonado === 0) ?? null
 
-  const enteras = partes.filter((p) => p.interes_condonado > 0).map((p) => p.numero_cuota)
-  const aMedias = partes.find((p) => p.interes_condonado === 0) ?? null
-
-  return res.status(201).json({
-    message: "Pago adelantado registrado",
-    pagos: registro.pagos,
-    capital_pagado: Number(registro.capital_pagado),
-    interes_condonado: Number(registro.interes_condonado),
-    cuotas_adelantadas: enteras,
-    cuota_a_medias: aMedias
-      ? { numero_cuota: aMedias.numero_cuota, capital: aMedias.capital }
-      : null,
-    saldo_pendiente: Number(registro.saldo_pendiente),
-    credito_pagado: registro.credito_pagado,
-  })
-})
+    return res.status(201).json({
+      message: "Pago adelantado registrado",
+      pagos: registro.pagos,
+      capital_pagado: Number(registro.capital_pagado),
+      interes_condonado: Number(registro.interes_condonado),
+      cuotas_adelantadas: enteras,
+      cuota_a_medias: aMedias
+        ? { numero_cuota: aMedias.numero_cuota, capital: aMedias.capital }
+        : null,
+      saldo_pendiente: Number(registro.saldo_pendiente),
+      credito_pagado: registro.credito_pagado,
+    })
+  },
+)
 
 // ─────────────────────────────────────────────
 // POST /api/cajas/:cajaId/creditos/:creditoId/pagos/abono
 // Abono parcial de monto libre — se aplica primero a capital
 // ─────────────────────────────────────────────
-router.post("/abono", requierePermiso("movimientos.registrar"), async (req, res) => {
-  const { cajaId, creditoId } = req.params
+router.post(
+  "/abono",
+  requierePermiso("movimientos.registrar"),
+  exigirComprobante,
+  async (req, res) => {
+    const { cajaId, creditoId } = req.params
 
-  const { monto, motivo } = req.body
+    const { monto, motivo } = req.body
 
-  const problemaMonto = errorMonto(monto)
-  if (problemaMonto) return res.status(400).json({ error: problemaMonto })
-  const montoNum = Number(monto)
-  if (!motivo || !motivo.trim()) {
-    return res.status(400).json({ error: "Escribe el motivo del abono" })
-  }
+    const problemaMonto = errorMonto(monto)
+    if (problemaMonto) return res.status(400).json({ error: problemaMonto })
+    const montoNum = Number(monto)
+    if (!motivo || !motivo.trim()) {
+      return res.status(400).json({ error: "Escribe el motivo del abono" })
+    }
 
-  // 1. Lee el crédito
-  const { data: credito } = await req.db
-    .from("creditos")
-    .select("*")
-    .eq("id", creditoId)
-    .eq("caja_id", cajaId)
-    .single()
+    // 1. Lee el crédito
+    const { data: credito } = await req.db
+      .from("creditos")
+      .select("*")
+      .eq("id", creditoId)
+      .eq("caja_id", cajaId)
+      .single()
 
-  if (!credito) return res.status(404).json({ error: "Crédito no encontrado" })
-  // Un crédito vencido también recibe abonos: es justamente el que necesita ponerse al día
-  if (!["activo", "vencido"].includes(credito.estado)) {
-    return res.status(400).json({ error: "Solo se puede abonar a un crédito activo" })
-  }
+    if (!credito) return res.status(404).json({ error: "Crédito no encontrado" })
+    // Un crédito vencido también recibe abonos: es justamente el que necesita ponerse al día
+    if (!["activo", "vencido"].includes(credito.estado)) {
+      return res.status(400).json({ error: "Solo se puede abonar a un crédito activo" })
+    }
 
-  // 2. Analiza el estado real
-  const { data: pagosPrevios } = await req.db
-    .from("pagos_credito")
-    .select("*")
-    .eq("credito_id", creditoId)
+    // 2. Analiza el estado real
+    const { data: pagosPrevios } = await req.db
+      .from("pagos_credito")
+      .select("*")
+      .eq("credito_id", creditoId)
 
-  const { cuotaCorriente } = analizarEstadoCredito(credito, pagosPrevios)
+    const { cuotaCorriente } = analizarEstadoCredito(credito, pagosPrevios)
 
-  if (!cuotaCorriente) {
-    return res.status(400).json({ error: "No hay cuotas pendientes" })
-  }
+    if (!cuotaCorriente) {
+      return res.status(400).json({ error: "No hay cuotas pendientes" })
+    }
 
-  // 3. Aplica el abono: PRIMERO a capital, el sobrante a interés
-  const faltaCapital = cuotaCorriente.falta_capital
-  const faltaInteres = cuotaCorriente.falta_interes
-  const totalPendienteCuota = +(faltaCapital + faltaInteres).toFixed(2)
+    // 3. Aplica el abono: PRIMERO a capital, el sobrante a interés
+    const faltaCapital = cuotaCorriente.falta_capital
+    const faltaInteres = cuotaCorriente.falta_interes
+    const totalPendienteCuota = +(faltaCapital + faltaInteres).toFixed(2)
 
-  // No permite abonar más de lo que falta en esta cuota
-  if (montoNum > totalPendienteCuota + 0.001) {
-    return res.status(400).json({
-      error: `El abono excede lo pendiente de la cuota ${cuotaCorriente.numero_cuota} ($${totalPendienteCuota.toFixed(2)}). Usa el pago completo de cuota.`,
+    // No permite abonar más de lo que falta en esta cuota
+    if (montoNum > totalPendienteCuota + 0.001) {
+      return res.status(400).json({
+        error: `El abono excede lo pendiente de la cuota ${cuotaCorriente.numero_cuota} ($${totalPendienteCuota.toFixed(2)}). Usa el pago completo de cuota.`,
+      })
+    }
+
+    // Si alcanza solo para capital, todo va a capital; si sobra, el resto va a interés
+    const cubreCapital = montoNum > faltaCapital
+    const montoCapital = cubreCapital ? faltaCapital : +montoNum.toFixed(2)
+    const montoInteres = cubreCapital ? +(montoNum - faltaCapital).toFixed(2) : 0
+
+    const montoPagado = +(montoCapital + montoInteres).toFixed(2)
+
+    // 4. Saldo tal como se vio al calcular el abono
+    const saldoAntes = parseFloat(credito.saldo_pendiente)
+
+    // 5. Registra el abono y el saldo del crédito juntos (migración 004)
+    const { data: registro, error } = await req.db.rpc("registrar_pago_credito", {
+      p_caja: cajaId,
+      p_credito: creditoId,
+      p_saldo_esperado: saldoAntes,
+      p_numero_cuota: cuotaCorriente.numero_cuota,
+      p_capital: montoCapital,
+      p_interes: montoInteres,
+      p_tipo: "abono",
+      p_comprobante: req.comprobante,
+      p_motivo: motivo.trim(),
+      p_fecha: fechaLocal(),
     })
-  }
+    if (error) return responderError(res, error)
+    const { pago } = registro
 
-  // Si alcanza solo para capital, todo va a capital; si sobra, el resto va a interés
-  const cubreCapital = montoNum > faltaCapital
-  const montoCapital = cubreCapital ? faltaCapital : +montoNum.toFixed(2)
-  const montoInteres = cubreCapital ? +(montoNum - faltaCapital).toFixed(2) : 0
+    // Cuánto queda pendiente de esa cuota tras el abono
+    const restaCapital = +(faltaCapital - montoCapital).toFixed(2)
+    const restaInteres = +(faltaInteres - montoInteres).toFixed(2)
 
-  const montoPagado = +(montoCapital + montoInteres).toFixed(2)
-
-  // 4. Saldo tal como se vio al calcular el abono
-  const saldoAntes = parseFloat(credito.saldo_pendiente)
-
-  // 5. Registra el abono y el saldo del crédito juntos (migración 004)
-  const { data: registro, error } = await req.db.rpc("registrar_pago_credito", {
-    p_caja: cajaId,
-    p_credito: creditoId,
-    p_saldo_esperado: saldoAntes,
-    p_numero_cuota: cuotaCorriente.numero_cuota,
-    p_capital: montoCapital,
-    p_interes: montoInteres,
-    p_tipo: "abono",
-    p_motivo: motivo.trim(),
-    p_fecha: fechaLocal(),
-  })
-  if (error) return responderError(res, error)
-  const { pago } = registro
-
-  // Cuánto queda pendiente de esa cuota tras el abono
-  const restaCapital = +(faltaCapital - montoCapital).toFixed(2)
-  const restaInteres = +(faltaInteres - montoInteres).toFixed(2)
-
-  return res.status(201).json({
-    message: "Abono registrado correctamente",
-    pago,
-    aplicado: {
-      cuota: cuotaCorriente.numero_cuota,
-      capital: montoCapital,
-      interes: montoInteres,
-      total: montoPagado,
-    },
-    resta_en_cuota: {
-      capital: restaCapital > 0 ? restaCapital : 0,
-      interes: restaInteres > 0 ? restaInteres : 0,
-      total: +(
-        (restaCapital > 0 ? restaCapital : 0) + (restaInteres > 0 ? restaInteres : 0)
-      ).toFixed(2),
-    },
-    saldo_pendiente: Number(registro.saldo_pendiente),
-    credito_pagado: registro.credito_pagado,
-  })
-})
+    return res.status(201).json({
+      message: "Abono registrado correctamente",
+      pago,
+      aplicado: {
+        cuota: cuotaCorriente.numero_cuota,
+        capital: montoCapital,
+        interes: montoInteres,
+        total: montoPagado,
+      },
+      resta_en_cuota: {
+        capital: restaCapital > 0 ? restaCapital : 0,
+        interes: restaInteres > 0 ? restaInteres : 0,
+        total: +(
+          (restaCapital > 0 ? restaCapital : 0) + (restaInteres > 0 ? restaInteres : 0)
+        ).toFixed(2),
+      },
+      saldo_pendiente: Number(registro.saldo_pendiente),
+      credito_pagado: registro.credito_pagado,
+    })
+  },
+)
 
 // ─────────────────────────────────────────────
 // Comprobante de un pago (T16): cuota, prepago o abono. Igual que en los movimientos.

@@ -4,16 +4,24 @@ import { Button } from "./Button"
 import { ErrorImagen, reducirImagen } from "../lib/imagen"
 
 /**
- * Foto opcional del comprobante al registrar un depósito, retiro o pago (T16). En el
- * celular el sistema ofrece la cámara o la galería. La foto se reduce aquí y se sube
- * después de registrar el movimiento.
+ * Foto del comprobante al registrar dinero. Desde la Etapa 11 (038) es obligatoria: el
+ * formulario no se envía sin ella. En el celular el sistema ofrece la cámara o la galería.
+ * La foto se reduce aquí y se sube justo antes de registrar (registrarConComprobante).
  */
 export function CampoComprobante({
   valor,
   onCambio,
+  titulo = "Foto del comprobante",
+  ayuda = "Una foto del recibo, de la cartilla, de la hoja de registro o del dinero entregado, como respaldo del registro.",
+  error: errorExterno,
 }: {
   valor: Blob | null
   onCambio: (imagen: Blob | null) => void
+  /** Sin "(obligatoria)": se agrega solo */
+  titulo?: string
+  ayuda?: string
+  /** El del formulario al enviar sin foto */
+  error?: string
 }) {
   const entrada = useRef<HTMLInputElement>(null)
   const [procesando, setProcesando] = useState(false)
@@ -42,7 +50,9 @@ export function CampoComprobante({
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium text-primary">Foto del comprobante</span>
+      <span className="text-sm font-medium text-primary">
+        {titulo} <span className="text-secondary">(obligatoria)</span>
+      </span>
       {vista ? (
         <div className="flex items-center gap-3">
           <img
@@ -63,12 +73,10 @@ export function CampoComprobante({
           />
         </div>
       )}
-      <p className="text-xs text-secondary">
-        Opcional. Una foto del recibo o del dinero entregado, como respaldo del registro.
-      </p>
-      {error && (
+      <p className="text-xs text-secondary">{ayuda} Sin la foto no se puede registrar.</p>
+      {(error || (!valor && errorExterno)) && (
         <p className="text-xs text-destructivo" role="alert">
-          {error}
+          {error || errorExterno}
         </p>
       )}
       <input

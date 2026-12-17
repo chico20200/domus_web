@@ -12,19 +12,26 @@ export const pagosService = {
     cajaId: string,
     creditoId: string,
     tipoPago: TipoPago,
+    comprobante: string,
   ): Promise<RegistrarPagoResponse> {
     return apiClient.post<RegistrarPagoResponse>(`/cajas/${cajaId}/creditos/${creditoId}/pagos`, {
       tipo_pago: tipoPago,
+      comprobante,
     })
   },
   async getProximaCuota(cajaId: string, creditoId: string): Promise<ProximaCuota> {
     return apiClient.get<ProximaCuota>(`/cajas/${cajaId}/creditos/${creditoId}/pagos/proxima-cuota`)
   },
   /** Pago adelantado por monto (T30): la ruta conserva su nombre interno */
-  async adelantar(cajaId: string, creditoId: string, monto: number): Promise<AdelantoResponse> {
+  async adelantar(
+    cajaId: string,
+    creditoId: string,
+    monto: number,
+    comprobante: string,
+  ): Promise<AdelantoResponse> {
     return apiClient.post<AdelantoResponse>(
       `/cajas/${cajaId}/creditos/${creditoId}/pagos/prepago`,
-      { monto },
+      { monto, comprobante },
     )
   },
   async abonar(
@@ -32,10 +39,12 @@ export const pagosService = {
     creditoId: string,
     monto: number,
     motivo: string,
+    comprobante: string,
   ): Promise<AbonoResponse> {
     return apiClient.post<AbonoResponse>(`/cajas/${cajaId}/creditos/${creditoId}/pagos/abono`, {
       monto,
       motivo,
+      comprobante,
     })
   },
 }

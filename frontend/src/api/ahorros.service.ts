@@ -41,26 +41,32 @@ export const ahorrosService = {
     })
   },
 
+  /** comprobante: la ruta de la foto ya subida (038, obligatoria) */
   async depositar(
     cajaId: string,
     cuentaId: string,
     monto: number,
+    comprobante: string,
     descripcion?: string,
   ): Promise<TransaccionResponse> {
     return apiClient.post<TransaccionResponse>(`/cajas/${cajaId}/cuentas/${cuentaId}/deposito`, {
       monto,
+      comprobante,
       descripcion,
     })
   },
 
+  /** comprobante: la ruta de la foto ya subida (038, obligatoria) */
   async retirar(
     cajaId: string,
     cuentaId: string,
     monto: number,
+    comprobante: string,
     descripcion?: string,
   ): Promise<TransaccionResponse> {
     return apiClient.post<TransaccionResponse>(`/cajas/${cajaId}/cuentas/${cuentaId}/retiro`, {
       monto,
+      comprobante,
       descripcion,
     })
   },

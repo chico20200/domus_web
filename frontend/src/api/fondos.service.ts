@@ -37,10 +37,13 @@ export const fondosService = {
     tipo: TipoMovimientoFondo,
     monto: number,
     descripcion: string,
+    /** Ruta de la foto ya subida (038, obligatoria) */
+    comprobante: string,
   ) {
     return apiClient.post<MovimientoFondoResponse>(`${base(cajaId)}/${fondoId}/${tipo}`, {
       monto,
       descripcion,
+      comprobante,
     })
   },
 }

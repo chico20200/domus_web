@@ -28,6 +28,8 @@ export interface Credito {
   fecha_desembolso?: string | null
   fecha_vencimiento?: string | null
   aprobado_por?: string | null
+  /** Ruta de la foto del desembolso (038); null en los créditos aprobados antes */
+  comprobante_desembolso?: string | null
   /** Solo en una solicitud rechazada (E9-T2): fecha, quién y por qué */
   rechazado_en?: string | null
   rechazado_por?: string | null

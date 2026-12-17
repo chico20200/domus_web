@@ -5,13 +5,16 @@ import { AYUDA } from "../../lib/ayuda"
 import { Button } from "../../components/Button"
 import { CheckboxField } from "../../components/CheckboxField"
 import { LoadingState } from "../../components/LoadingState"
+import { CampoComprobante } from "../../components/CampoComprobante"
+import { BotonComprobante } from "../../components/BotonComprobante"
+import { comprobantesService } from "../../api/comprobantes.service"
 import { ApiError } from "../../api/api.client"
 import { salidaService } from "../../api/salida.service"
 import type { Liquidacion, LiquidacionGuardada } from "../../api/salida.types"
 import type { Socio } from "../../api/socios.types"
 import { fecha, moneda } from "../../lib/format"
 import { useDatos } from "../../lib/useDatos"
-import { descargarLiquidacion } from "./pdfLiquidacion"
+import { descargarLiquidacion, desdeVistaPrevia } from "./pdfLiquidacion"
 
 /**
  * Salida de un socio con liquidación (Etapa 7, T6; especificaciones §12). Reemplaza a
@@ -25,8 +28,11 @@ import { descargarLiquidacion } from "./pdfLiquidacion"
  *
  * Con la ficha ya inactiva (o sin permiso para registrar) solo muestra el historial.
  *
- * Al registrarla, el modal queda abierto para descargar el PDF que firma el socio (T7); el
- * mismo PDF se vuelve a descargar desde el historial.
+ * Si la salida mueve dinero (`pide_comprobante`), la foto de la liquidación firmada es
+ * obligatoria (Etapa 11, 038): el PDF se descarga de la vista previa, se firma, se
+ * fotografía y la foto viaja con el registro. Si las cifras cambian mientras tanto, el
+ * backend responde 409, la foto se descarta y hay que firmar el PDF nuevo. Después de
+ * registrarla el PDF se vuelve a descargar desde el historial.
  */
 
 interface Props {
@@ -65,20 +71,29 @@ export function SalidaModal({
   const [error, setError] = useState("")
   const [enviando, setEnviando] = useState(false)
   const [registrada, setRegistrada] = useState<LiquidacionGuardada | null>(null)
+  const [foto, setFoto] = useState<Blob | null>(null)
 
   const liq = nueva ?? datos?.vista ?? null
   const nombre = `${socio.nombre} ${socio.apellido}`
-  const listo = Boolean(liq?.puede_salir) && ahorrosEntregados && interesEntregado
+  const pideFoto = Boolean(liq?.pide_comprobante)
+  const listo =
+    Boolean(liq?.puede_salir) && ahorrosEntregados && interesEntregado && (!pideFoto || !!foto)
 
   async function registrarSalida() {
     if (!liq || !listo) return
     setError("")
     setEnviando(true)
     try {
+      // La foto va a la carpeta del socio; si el registro falla, el backend la borra
+      const comprobante =
+        pideFoto && foto
+          ? await comprobantesService.subirAntes(cajaId, { socioId: socio.id }, foto)
+          : undefined
       const r = await salidaService.registrar(cajaId, socio.id, {
         neto_esperado: liq.neto,
         ahorros_entregados: true,
         interes_entregado: true,
+        comprobante,
       })
       setRegistrada(r.liquidacion)
       setEnviando(false)
@@ -89,6 +104,13 @@ export function SalidaModal({
         setNueva(err.datos.liquidacion as Liquidacion)
         setAhorrosEntregados(false)
         setInteresEntregado(false)
+        // La foto es de un PDF con las cifras viejas: no sirve
+        if (foto) {
+          setFoto(null)
+          setError("Las cifras cambiaron: descarga el PDF de nuevo, hazlo firmar y toma otra foto")
+          setEnviando(false)
+          return
+        }
       }
       setError(err instanceof Error ? err.message : "No se pudo registrar la salida")
       setEnviando(false)
@@ -99,7 +121,7 @@ export function SalidaModal({
     <>
       <Button label="Cerrar" variant="ghost" onClick={onCerrar} />
       <Button
-        label="Descargar PDF para firmar"
+        label={registrada.comprobante ? "Descargar PDF" : "Descargar PDF para firmar"}
         icon={Download}
         onClick={() => descargarLiquidacion(registrada, nombreCaja)}
       />
@@ -154,8 +176,9 @@ export function SalidaModal({
                 Salida registrada: {socio.nombre} recibió {moneda(Number(registrada.neto))}
               </p>
               <p className="text-sm text-secondary">
-                Descarga la liquidación, imprímela y que la firmen {socio.nombre} y quien le entregó
-                el dinero. Puedes volver a descargarla desde sus liquidaciones.
+                {registrada.comprobante
+                  ? "La foto de la liquidación firmada quedó guardada. Puedes volver a descargar el PDF desde sus liquidaciones."
+                  : `Descarga la liquidación, imprímela y que la firmen ${socio.nombre} y quien le entregó el dinero. Puedes volver a descargarla desde sus liquidaciones.`}
               </p>
             </div>
           </div>
@@ -174,6 +197,34 @@ export function SalidaModal({
                 ))}
               </ul>
             </Aviso>
+          )}
+
+          {liq?.puede_salir && pideFoto && (
+            <div className="flex flex-col gap-3">
+              <h3 className="text-sm font-medium text-primary">Antes de registrar, hazla firmar</h3>
+              <p className="text-sm text-secondary">
+                Descarga la liquidación, imprímela y que la firmen {socio.nombre} y quien le entrega
+                el dinero. Después toma una foto de la hoja firmada.
+              </p>
+              <div>
+                <Button
+                  label="Descargar PDF para firmar"
+                  variant="secondary"
+                  icon={Download}
+                  disabled={enviando}
+                  onClick={() => descargarLiquidacion(desdeVistaPrevia(liq), nombreCaja)}
+                />
+              </div>
+              <CampoComprobante
+                titulo="Foto de la liquidación firmada"
+                ayuda="La hoja del PDF con las firmas, completa y legible."
+                valor={foto}
+                onCambio={(f) => {
+                  setFoto(f)
+                  setError("")
+                }}
+              />
+            </div>
           )}
 
           {liq?.puede_salir && (
@@ -212,6 +263,8 @@ export function SalidaModal({
           )}
 
           <Historial
+            cajaId={cajaId}
+            socioId={socio.id}
             liquidaciones={datos.liquidaciones}
             sinVista={!liq}
             onDescargar={(l) => descargarLiquidacion(l, nombreCaja)}
@@ -349,10 +402,14 @@ function Aviso({
 }
 
 function Historial({
+  cajaId,
+  socioId,
   liquidaciones,
   sinVista,
   onDescargar,
 }: {
+  cajaId: string
+  socioId: string
   liquidaciones: LiquidacionGuardada[]
   sinVista: boolean
   onDescargar: (l: LiquidacionGuardada) => void
@@ -385,7 +442,7 @@ function Historial({
                 ? ` · no se le cobraron ${moneda(l.interes_condonado)} de interés futuro`
                 : ""}
             </span>
-            <div>
+            <div className="flex flex-wrap gap-2">
               <Button
                 label="Descargar PDF"
                 variant="ghost"
@@ -393,6 +450,13 @@ function Historial({
                 icon={Download}
                 ariaLabel={`Descargar el PDF de la liquidación del ${fecha(l.fecha)}`}
                 onClick={() => onDescargar(l)}
+              />
+              <BotonComprobante
+                destino={{ tipo: "liquidacion", cajaId, socioId, id: l.id }}
+                tiene={Boolean(l.comprobante)}
+                puedeAdjuntar={false}
+                descripcion={`de la liquidación firmada del ${fecha(l.fecha)}`}
+                label="Ver foto firmada"
               />
             </div>
           </li>

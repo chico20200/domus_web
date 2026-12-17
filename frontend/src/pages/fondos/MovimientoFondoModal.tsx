@@ -3,7 +3,9 @@ import { Modal } from "../../components/Modal"
 import { Form } from "../../components/Form"
 import { Button } from "../../components/Button"
 import { TextField } from "../../components/TextField"
+import { CampoComprobante } from "../../components/CampoComprobante"
 import { fondosService } from "../../api/fondos.service"
+import { registrarConComprobante } from "../../api/comprobantes.service"
 import type { Fondo, TipoMovimientoFondo } from "../../api/fondos.types"
 import { moneda } from "../../lib/format"
 
@@ -40,6 +42,8 @@ export function MovimientoFondoModal({ tipo, cajaId, fondo, onCerrar, onHecho }:
   const [errorGeneral, setErrorGeneral] = useState("")
   const [revisando, setRevisando] = useState(false)
   const [guardando, setGuardando] = useState(false)
+  const [foto, setFoto] = useState<Blob | null>(null)
+  const [errorFoto, setErrorFoto] = useState("")
 
   const m = Number(monto)
   const saldoDespues = +(tipo === "deposito" ? saldo + m : saldo - m).toFixed(2)
@@ -61,14 +65,21 @@ export function MovimientoFondoModal({ tipo, cajaId, fondo, onCerrar, onHecho }:
       setErrorDescripcion("Escribe para qué es el movimiento")
       ok = false
     }
+    if (!foto) {
+      setErrorFoto("Agrega la foto del comprobante")
+      ok = false
+    }
     if (ok) setRevisando(true)
   }
 
   async function guardar() {
+    if (!foto) return
     setGuardando(true)
     setErrorGeneral("")
     try {
-      await fondosService.registrar(cajaId, fondo.id, tipo, m, descripcion.trim())
+      await registrarConComprobante(cajaId, { fondoId: fondo.id }, foto, (ruta) =>
+        fondosService.registrar(cajaId, fondo.id, tipo, m, descripcion.trim(), ruta),
+      )
       await onHecho()
     } catch (err) {
       setErrorGeneral(err instanceof Error ? err.message : "No se pudo registrar el movimiento")
@@ -173,6 +184,14 @@ export function MovimientoFondoModal({ tipo, cajaId, fondo, onCerrar, onHecho }:
           error={errorDescripcion}
           maxLength={200}
           required
+        />
+        <CampoComprobante
+          valor={foto}
+          onCambio={(f) => {
+            setFoto(f)
+            setErrorFoto("")
+          }}
+          error={errorFoto}
         />
       </Form>
     </Modal>

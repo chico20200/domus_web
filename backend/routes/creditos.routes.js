@@ -9,6 +9,7 @@ const { errorMonto, errorEntero } = require("../utils/validacion")
 const { generarTablaAmortizacion, analizarEstadoCredito } = require("../utils/amortizacion")
 const { agregarMora, calcularMora } = require("../utils/mora")
 const { fichaDelUsuario, puedeVerDelSocio } = require("../utils/fichas")
+const { exigirComprobante, enviarEnlace } = require("../utils/comprobantes")
 
 router.use(verifyToken)
 
@@ -184,47 +185,44 @@ router.post("/", requierePermiso("movimientos.registrar"), async (req, res) => {
 })
 
 // ─────────────────────────────────────────────
-// PUT /api/cajas/:cajaId/creditos/:creditoId/aprobar
-// Aprueba el crédito: establece fechas y pone estado 'activo'
+// PUT /api/cajas/:cajaId/creditos/:creditoId/aprobar   { comprobante, fecha_desembolso? }
+// Aprueba la solicitud: el desembolso lleva la foto obligatoria (038). Lo hace
+// aprobar_credito en la base: rol, caja, estado pendiente, foto, fechas y estado 'activo'
 // ─────────────────────────────────────────────
-router.put("/:creditoId/aprobar", requierePermiso("creditos.aprobar"), async (req, res) => {
-  const { cajaId, creditoId } = req.params
+router.put(
+  "/:creditoId/aprobar",
+  requierePermiso("creditos.aprobar"),
+  exigirComprobante,
+  async (req, res) => {
+    const { cajaId, creditoId } = req.params
+    const { fecha_desembolso } = req.body
+    const fecha = fecha_desembolso ? leerFecha(fecha_desembolso) : new Date()
 
-  const { fecha_desembolso } = req.body
-  const fecha = fecha_desembolso ? leerFecha(fecha_desembolso) : new Date()
+    const { data, error } = await req.db.rpc("aprobar_credito", {
+      p_caja: cajaId,
+      p_credito: creditoId,
+      p_fecha: fechaLocal(fecha),
+      p_comprobante: req.comprobante,
+    })
+    if (error) return responderError(res, error)
 
-  // Lee el crédito
+    return res.json({ message: "Crédito aprobado", credito: data })
+  },
+)
+
+// ─────────────────────────────────────────────
+// GET /api/cajas/:cajaId/creditos/:creditoId/desembolso/comprobante
+// Enlace firmado y corto para ver la foto del desembolso (038)
+// ─────────────────────────────────────────────
+router.get("/:creditoId/desembolso/comprobante", requierePermiso("caja.ver"), async (req, res) => {
   const { data: credito } = await req.db
     .from("creditos")
-    .select("*")
-    .eq("id", creditoId)
-    .eq("caja_id", cajaId)
-    .single()
-
+    .select("comprobante_desembolso")
+    .eq("id", req.params.creditoId)
+    .eq("caja_id", req.params.cajaId)
+    .maybeSingle()
   if (!credito) return res.status(404).json({ error: "Crédito no encontrado" })
-  if (credito.estado !== "pendiente")
-    return res.status(400).json({ error: "Sólo se pueden aprobar solicitudes pendientes" })
-
-  const fecha_vencimiento = new Date(fecha)
-  fecha_vencimiento.setMonth(fecha_vencimiento.getMonth() + parseInt(credito.plazo_meses, 10))
-
-  const { data: dataUpd, error: errorUpd } = await req.db
-    .from("creditos")
-    .update({
-      estado: "activo",
-      fecha_desembolso: fechaLocal(fecha),
-      fecha_vencimiento: fechaLocal(fecha_vencimiento),
-      aprobado_por: req.user.id,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", creditoId)
-    .eq("caja_id", cajaId)
-    .select()
-    .single()
-
-  if (errorUpd) return responderError(res, errorUpd)
-
-  return res.json({ message: "Crédito aprobado", credito: dataUpd })
+  return enviarEnlace(req, res, credito.comprobante_desembolso)
 })
 
 // ─────────────────────────────────────────────

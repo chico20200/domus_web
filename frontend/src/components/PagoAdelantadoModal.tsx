@@ -22,7 +22,8 @@ interface Props {
   cuotas: CuotaAdelantable[]
   nombreSocio?: string
   procesando?: boolean
-  onConfirmar: (monto: number, foto: Blob | null) => void
+  /** foto: la del comprobante, obligatoria (038); una sola para todo el adelanto */
+  onConfirmar: (monto: number, foto: Blob) => void
   onCancelar: () => void
 }
 
@@ -37,6 +38,7 @@ export function PagoAdelantadoModal({
   const [monto, setMonto] = useState("")
   const [foto, setFoto] = useState<Blob | null>(null)
   const [error, setError] = useState<string>()
+  const [errorFoto, setErrorFoto] = useState<string>()
 
   const m = Number(monto)
   const partes = m > 0 ? planAdelanto(cuotas, m) : null
@@ -46,6 +48,7 @@ export function PagoAdelantadoModal({
     if (!(m > 0)) return setError("Indica un monto mayor que 0")
     if (!/^\d+(\.\d{1,2})?$/.test(monto.trim())) return setError("Usa hasta dos decimales")
     if (m > maximo + 0.001) return setError(`Se pueden adelantar hasta ${moneda(maximo)}`)
+    if (!foto) return setErrorFoto("Agrega la foto del comprobante")
     onConfirmar(m, foto)
   }
 
@@ -125,7 +128,14 @@ export function PagoAdelantadoModal({
           </div>
         )}
 
-        <CampoComprobante valor={foto} onCambio={setFoto} />
+        <CampoComprobante
+          valor={foto}
+          onCambio={(f) => {
+            setFoto(f)
+            setErrorFoto(undefined)
+          }}
+          error={errorFoto}
+        />
 
         <p className="flex gap-2 text-xs text-secondary">
           <Info size={14} className="mt-px shrink-0" aria-hidden="true" />

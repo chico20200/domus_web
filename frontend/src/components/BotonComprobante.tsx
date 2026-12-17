@@ -16,6 +16,7 @@ export function BotonComprobante({
   puedeAdjuntar,
   descripcion,
   onAdjuntado,
+  label = "Ver foto",
 }: {
   destino: DestinoComprobante
   tiene: boolean
@@ -23,6 +24,8 @@ export function BotonComprobante({
   /** Para el lector de pantalla: "del depósito del 12/11/2026" */
   descripcion: string
   onAdjuntado?: () => void | Promise<void>
+  /** Fuera de una tabla, para que se entienda solo: "Ver foto del desembolso" */
+  label?: string
 }) {
   const { toast } = useNotif()
   const entrada = useRef<HTMLInputElement>(null)
@@ -70,7 +73,7 @@ export function BotonComprobante({
   if (tiene) {
     return (
       <Button
-        label="Ver foto"
+        label={label}
         variant="ghost"
         icon={Receipt}
         loading={ocupado}

@@ -20,6 +20,7 @@ import type { MovimientoFondo, TipoMovimientoFondo } from "../../api/fondos.type
 import { fecha, moneda } from "../../lib/format"
 import { useDatos } from "../../lib/useDatos"
 import { MovimientoFondoModal } from "./MovimientoFondoModal"
+import { BotonComprobante } from "../../components/BotonComprobante"
 import { FondoModal } from "./FondoModal"
 
 /**
@@ -210,6 +211,19 @@ export function DetalleFondo({ cajaId, fondoId, onVolver, onCambio }: Props) {
               encabezado: "Saldo",
               alinear: "derecha",
               celda: (m) => <span className="text-secondary">{moneda(m.saldo_posterior)}</span>,
+            },
+            {
+              clave: "comprobante",
+              encabezado: "Comprobante",
+              // Solo "Ver foto": los movimientos de fondo anteriores a la 038 se quedan sin ella
+              celda: (m) => (
+                <BotonComprobante
+                  destino={{ tipo: "fondo", cajaId, fondoId: fondo.id, id: m.id }}
+                  tiene={Boolean(m.comprobante)}
+                  puedeAdjuntar={false}
+                  descripcion={`del ${m.tipo === "deposito" ? "depósito" : "retiro"} del ${fecha(m.fecha)}`}
+                />
+              ),
             },
           ]}
         />

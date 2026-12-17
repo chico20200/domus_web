@@ -265,17 +265,17 @@ export function DetalleCuenta({
           tipo={operacion}
           cajaId={cajaId}
           cuentaId={cuenta.id}
+          socioId={cuenta.socio_id}
           numeroCuenta={cuenta.numero_cuenta}
           titular={titular}
           saldo={Number(cuenta.saldo)}
           onCerrar={() => setOperacion(null)}
-          onHecho={async (aviso) => {
+          onHecho={async () => {
             const tipo = operacion
             setOperacion(null)
             await recargar()
             onCambio()
-            if (aviso) toast("advertencia", aviso)
-            else toast("exito", tipo === "deposito" ? "Depósito registrado" : "Retiro registrado")
+            toast("exito", tipo === "deposito" ? "Depósito registrado" : "Retiro registrado")
           }}
         />
       )}

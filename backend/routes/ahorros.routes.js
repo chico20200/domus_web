@@ -6,7 +6,12 @@ const { requierePermiso, NIVEL } = require("../middlewares/permisos.middleware")
 const { fichaDelUsuario } = require("../utils/fichas")
 const { fechaLocal } = require("../utils/fechas")
 const { responderError } = require("../utils/errores")
-const { leerImagen, subirYAdjuntar, enviarEnlace } = require("../utils/comprobantes")
+const {
+  leerImagen,
+  subirYAdjuntar,
+  enviarEnlace,
+  exigirComprobante,
+} = require("../utils/comprobantes")
 
 router.use(verifyToken)
 
@@ -173,6 +178,7 @@ router.post("/", requierePermiso("movimientos.registrar"), async (req, res) => {
 // Registra un depósito o un retiro. Lo hace registrar_movimiento (migración 004): bloquea
 // la cuenta, comprueba el saldo y escribe el movimiento y el saldo nuevo juntos, así dos
 // operaciones a la vez no se pisan y un fallo no deja el saldo sin su movimiento.
+// Desde la 038 lleva { comprobante }: la ruta de la foto ya subida (obligatoria).
 // ─────────────────────────────────────────────
 function registrarMovimiento(tipo) {
   const exito =
@@ -191,6 +197,7 @@ function registrarMovimiento(tipo) {
       p_cuenta: cuentaId,
       p_tipo: tipo,
       p_monto: montoNum,
+      p_comprobante: req.comprobante,
       p_descripcion: typeof descripcion === "string" ? descripcion.trim() : "",
     })
     if (error) return responderError(res, error)
@@ -207,11 +214,13 @@ function registrarMovimiento(tipo) {
 router.post(
   "/:cuentaId/deposito",
   requierePermiso("movimientos.registrar"),
+  exigirComprobante,
   registrarMovimiento("deposito"),
 )
 router.post(
   "/:cuentaId/retiro",
   requierePermiso("movimientos.registrar"),
+  exigirComprobante,
   registrarMovimiento("retiro"),
 )
 
