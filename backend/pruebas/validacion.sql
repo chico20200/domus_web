@@ -177,8 +177,10 @@ begin
   e := pg_temp.error_de(format(ins_credito, i.caja, i.ficha, '100.555', '12', '6'));
   t := (select string_agg(monto_solicitado::text, ',') from public.creditos where caja_id = i.caja and plazo_meses = 6);
   perform pg_temp.anotar('Crédito con tres decimales: la columna lo deja en dos', e = 'sin error' and t = '100.56', e || ' → ' || coalesce(t, 'nada'));
-  e := pg_temp.error_de(format(ins_credito, i.caja, i.ficha, '100', '150', '6'));
-  perform pg_temp.anotar('Crédito con tasa de 150 %: rechazado', e = 'DM400', e);
+  -- Desde la 037 la tasa de una solicitud es la de la caja, se mande lo que se mande
+  e := pg_temp.error_de(format(ins_credito, i.caja, i.ficha, '100', '150', '7'));
+  t := (select string_agg(tasa_interes::text, ',') from public.creditos where caja_id = i.caja and plazo_meses = 7);
+  perform pg_temp.anotar('Crédito con tasa de 150 %: queda con la de la caja', e = 'sin error' and t = '12.00', e || ' → ' || coalesce(t, 'nada'));
   e := pg_temp.error_de(format(ins_credito, i.caja, i.ficha, '100', '12', '121'));
   perform pg_temp.anotar('Crédito a 121 meses: rechazado', e = 'DM400', e);
   e := pg_temp.error_de(format(ins_credito, i.caja, i.ficha, '100', '12', '0'));

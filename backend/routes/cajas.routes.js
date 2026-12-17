@@ -570,58 +570,72 @@ router.put("/:cajaId/reparto", requierePermiso("caja.configurar"), async (req, r
 
 // ─────────────────────────────────────────────
 // GET /api/cajas/:cajaId/configuracion-credito
-// Reglas de crédito de la caja (T12). Las ven todos los miembros: el socio también
-// tiene que saber cuánto puede pedir.
+// Reglas de crédito de la caja (T12; tasa desde la 037). Las ven todos los miembros: el
+// socio también tiene que saber cuánto puede pedir y a qué tasa.
 // ─────────────────────────────────────────────
+function configCredito(fila) {
+  return {
+    tasa_interes: Number(fila.tasa_interes),
+    monto_maximo_credito:
+      fila.monto_maximo_credito === null ? null : Number(fila.monto_maximo_credito),
+  }
+}
+
 router.get("/:cajaId/configuracion-credito", requierePermiso("caja.ver"), async (req, res) => {
   const { data, error } = await req.db
     .from("cajas")
-    .select("monto_maximo_credito")
+    .select("tasa_interes, monto_maximo_credito")
     .eq("id", req.params.cajaId)
     .single()
 
   if (error) return responderError(res, error)
 
-  return res.json({
-    monto_maximo_credito:
-      data.monto_maximo_credito === null ? null : Number(data.monto_maximo_credito),
-  })
+  return res.json(configCredito(data))
 })
 
 // ─────────────────────────────────────────────
-// PUT /api/cajas/:cajaId/configuracion-credito  { monto_maximo_credito: number | null }
-// null quita el límite. Solo coordinador. La base lo aplica en cada solicitud (008).
+// PUT /api/cajas/:cajaId/configuracion-credito
+//   { tasa_interes?: number, monto_maximo_credito?: number | null }
+// Cambia lo que venga (al menos uno). Monto null quita el límite. Solo coordinador. La
+// base aplica las dos reglas en cada solicitud nueva (008 y 037); los créditos ya
+// solicitados conservan su tasa.
 // ─────────────────────────────────────────────
 router.put(
   "/:cajaId/configuracion-credito",
   requierePermiso("caja.configurar"),
   async (req, res) => {
-    const valor = req.body?.monto_maximo_credito
-    if (valor === undefined) {
-      return res.status(400).json({ error: "Indica el monto máximo, o null para no tener límite" })
+    const { tasa_interes: tasa, monto_maximo_credito: maximo } = req.body ?? {}
+    if (tasa === undefined && maximo === undefined) {
+      return res.status(400).json({ error: "Indica la tasa de interés o el monto máximo" })
     }
-    if (valor !== null) {
-      const problema = errorMonto(valor, "El monto máximo")
-      if (problema) return res.status(400).json({ error: problema })
+    const cambios = {}
+    if (tasa !== undefined) {
+      const problema =
+        errorMonto(tasa, "La tasa") ||
+        (Number(tasa) > 100 ? "La tasa anual va de 0,01 % a 100 %" : "")
+      if (problema) return res.status(400).json({ error: problema, campo: "tasa_interes" })
+      cambios.tasa_interes = Number(tasa)
+    }
+    if (maximo !== undefined) {
+      if (maximo !== null) {
+        const problema = errorMonto(maximo, "El monto máximo")
+        if (problema) {
+          return res.status(400).json({ error: problema, campo: "monto_maximo_credito" })
+        }
+      }
+      cambios.monto_maximo_credito = maximo === null ? null : Number(maximo)
     }
 
     const { data, error } = await req.db
       .from("cajas")
-      .update({
-        monto_maximo_credito: valor === null ? null : Number(valor),
-        updated_at: new Date().toISOString(),
-      })
+      .update({ ...cambios, updated_at: new Date().toISOString() })
       .eq("id", req.params.cajaId)
-      .select("monto_maximo_credito")
+      .select("tasa_interes, monto_maximo_credito")
       .single()
 
     if (error) return responderError(res, error)
 
-    return res.json({
-      message: valor === null ? "La caja ya no tiene monto máximo" : "Monto máximo guardado",
-      monto_maximo_credito:
-        data.monto_maximo_credito === null ? null : Number(data.monto_maximo_credito),
-    })
+    return res.json({ message: "Reglas de crédito guardadas", ...configCredito(data) })
   },
 )
 

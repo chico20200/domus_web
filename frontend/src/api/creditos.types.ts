@@ -59,8 +59,10 @@ export interface GetCreditoResponse {
   pagos: PagoCredito[]
 }
 
-/** Reglas de crédito de la caja (T12). null: sin monto máximo */
+/** Reglas de crédito de la caja (T12; tasa desde la 037). null: sin monto máximo */
 export interface ConfigCredito {
+  /** Tasa anual (%) de las solicitudes nuevas; 12 por defecto */
+  tasa_interes: number
   monto_maximo_credito: number | null
 }
 
@@ -68,10 +70,10 @@ export interface GuardarConfigCreditoResponse extends ConfigCredito {
   message: string
 }
 
+/** La tasa no se manda: es la de la caja (037) */
 export interface CreateCreditoRequest {
   socio_id: string
   monto_solicitado: number
-  tasa_interes: number
   plazo_meses: number
 }
 

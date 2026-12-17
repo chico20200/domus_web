@@ -70,6 +70,7 @@ function Creditos({
       creditos: creditos.creditos,
       socios: socios.socios.filter((s) => s.activo),
       montoMaximo: config.monto_maximo_credito,
+      tasa: config.tasa_interes,
     }
   }, [cajaId])
   const { datos, cargando, error, recargar } = useDatos(cargar)
@@ -225,6 +226,7 @@ function Creditos({
           cajaId={cajaId}
           socios={datos.socios}
           montoMaximo={datos.montoMaximo}
+          tasa={datos.tasa}
           onCerrar={() => setNuevaSolicitud(false)}
           onCreado={async () => {
             setNuevaSolicitud(false)
