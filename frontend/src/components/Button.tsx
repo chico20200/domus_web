@@ -85,9 +85,9 @@ export function Button({
       aria-label={ariaLabel}
     >
       {loading ? (
-        <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+        <LoaderCircle size={16} className="shrink-0 animate-spin" aria-hidden="true" />
       ) : (
-        Icon && <Icon size={16} aria-hidden="true" />
+        Icon && <Icon size={16} className="shrink-0" aria-hidden="true" />
       )}
       {label}
     </button>

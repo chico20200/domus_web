@@ -180,8 +180,9 @@ function Creditos({
             {
               clave: "socio",
               encabezado: "Socio",
+              // El nombre no es la primera columna: necesita su propio mínimo en el celular
               celda: (c) => (
-                <div className="flex flex-col">
+                <div className="flex flex-col max-md:min-w-40">
                   <button
                     type="button"
                     onClick={() => setSeleccionado(c.id)}

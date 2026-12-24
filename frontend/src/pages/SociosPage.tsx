@@ -169,7 +169,7 @@ function Socios({
                   </span>
                   {s.user_id && (
                     <span className="flex items-center gap-1 text-sm text-secondary">
-                      <Link2 size={12} aria-hidden="true" />
+                      <Link2 size={12} className="shrink-0" aria-hidden="true" />
                       Vinculado a una cuenta de DOMUS
                     </span>
                   )}

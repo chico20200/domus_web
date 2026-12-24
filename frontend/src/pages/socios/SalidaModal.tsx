@@ -363,7 +363,7 @@ function Fila({
     <div className="flex flex-col gap-1 px-4 py-3">
       <div className="flex items-baseline justify-between gap-4">
         <dt className="text-sm text-primary">{titulo}</dt>
-        <dd className="tabular-nums text-primary">
+        <dd className="shrink-0 whitespace-nowrap tabular-nums text-primary">
           {signo ? `${signo} ` : ""}
           {moneda(monto)}
         </dd>

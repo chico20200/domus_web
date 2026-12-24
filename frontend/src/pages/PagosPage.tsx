@@ -185,6 +185,7 @@ function Pagos({ cajaId }: { cajaId: string }) {
                 <Button
                   label="Registrar pago"
                   variant="secondary"
+                  compacto
                   icon={HandCoins}
                   ariaLabel={`Registrar pago de ${nombreSocio(c.socios)}`}
                   onClick={() => setPago({ credito: c, tipo: null })}

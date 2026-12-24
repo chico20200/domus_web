@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react"
 
-/** Botón cuadrado de 32 px (36 px bajo 768 px, E9-T10) con solo un ícono. El texto va en aria-label */
+/** Botón cuadrado de 36 px (40 px bajo 768 px) con solo un ícono. El texto va en aria-label */
 export function BotonIcono({
   icono: Icono,
   etiqueta,

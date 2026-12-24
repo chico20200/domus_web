@@ -75,6 +75,7 @@ export function BotonComprobante({
       <Button
         label={label}
         variant="ghost"
+        compacto
         icon={Receipt}
         loading={ocupado}
         ariaLabel={`Ver la foto del comprobante ${descripcion}`}
@@ -88,6 +89,7 @@ export function BotonComprobante({
       <Button
         label="Agregar foto"
         variant="ghost"
+        compacto
         icon={ImagePlus}
         loading={ocupado}
         ariaLabel={`Agregar la foto del comprobante ${descripcion}`}

@@ -86,17 +86,17 @@ function NotifRenderer({ onCerrarConfirm }: { onCerrarConfirm: () => void }) {
           return (
             <div
               key={t.id}
-              className={`pointer-events-auto flex items-start gap-3 rounded-lg border border-base py-3 pr-2 pl-3 shadow-lg motion-safe:animate-aviso-entra ${tono.fondo}`}
+              className={`pointer-events-auto flex items-start gap-3 rounded-lg border border-base py-2 pr-2 pl-3 shadow-lg motion-safe:animate-aviso-entra ${tono.fondo}`}
             >
-              <span className="flex h-5 shrink-0 items-center">
+              <span className="flex h-8 shrink-0 items-center">
                 <Icono size={18} aria-hidden="true" className={tono.texto} />
               </span>
-              <p className="flex-1 text-base text-primary">{t.mensaje}</p>
+              <p className="flex-1 py-1 text-base text-primary">{t.mensaje}</p>
               <button
                 type="button"
                 onClick={() => _quitarToast(t.id)}
                 aria-label="Cerrar aviso"
-                className="flex size-8 shrink-0 items-center justify-center rounded-md text-secondary transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"
+                className="flex size-8 shrink-0 max-md:-m-1 max-md:size-10 items-center justify-center rounded-md text-secondary transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"
               >
                 <X size={14} aria-hidden="true" />
               </button>
