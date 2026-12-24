@@ -12,6 +12,7 @@
     "format:check": "prettier --ignore-path ../.prettierignore --check \"src/**/*.{ts,tsx,css}\" \"*.{ts,js,json}\" index.html"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@oddbird/popover-polyfill": "^0.7.3",
     "@tailwindcss/vite": "^4.2.4",
     "exceljs": "^4.4.0",
