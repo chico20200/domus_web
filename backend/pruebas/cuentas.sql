@@ -35,6 +35,23 @@ end $$;
 create function pg_temp.anotar(p_caso text, p_ok boolean, p_detalle text) returns void
 language sql as $$ insert into resultados (caso, ok, detalle) values (p_caso, p_ok, coalesce(p_detalle, 'null')) $$;
 
+-- Desde la 038 todo registro de dinero lleva la foto del comprobante. Esta la pone en el
+-- bucket (como lo haría Storage) en la carpeta del socio o del fondo y devuelve su ruta.
+create function pg_temp.foto(p_tipo text, p_id uuid) returns text
+language plpgsql security definer as $$
+declare v_caja uuid; v_carpeta text; v_ruta text;
+begin
+  case p_tipo
+    when 'cuenta' then select caja_id, socio_id::text into v_caja, v_carpeta from public.cuentas_ahorro where id = p_id;
+    when 'credito' then select caja_id, socio_id::text into v_caja, v_carpeta from public.creditos where id = p_id;
+    when 'socio' then select caja_id, id::text into v_caja, v_carpeta from public.socios where id = p_id;
+    when 'fondo' then select caja_id, 'fondos/' || id into v_caja, v_carpeta from public.fondos_caja where id = p_id;
+  end case;
+  v_ruta := v_caja || '/' || v_carpeta || '/' || gen_random_uuid() || '.jpg';
+  insert into storage.objects (bucket_id, name) values ('comprobantes', v_ruta);
+  return v_ruta;
+end $$;
+
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 do $casos$
@@ -54,16 +71,16 @@ begin
     (caja, ana, 'PRUEBA-001') returning id into cta;
 
   perform pg_temp.como(coord);
-  perform public.registrar_movimiento(caja, cta, 'deposito', 25, 'prueba');
+  perform public.registrar_movimiento(caja, cta, 'deposito', 25, pg_temp.foto('cuenta', cta), 'prueba');
   e := pg_temp.error_de(format('update public.cuentas_ahorro set estado = %L where id = %L', 'cerrada', cta));
   perform pg_temp.anotar('Con saldo no se cierra', e like 'DM400%', e);
 
-  perform public.registrar_movimiento(caja, cta, 'retiro', 25, 'prueba');
+  perform public.registrar_movimiento(caja, cta, 'retiro', 25, pg_temp.foto('cuenta', cta), 'prueba');
   e := pg_temp.error_de(format('update public.cuentas_ahorro set estado = %L where id = %L', 'cerrada', cta));
   select estado, fecha_cierre into c from public.cuentas_ahorro where id = cta;
   perform pg_temp.anotar('En 0 se cierra, con la fecha de hoy', e = 'sin error' and c.estado = 'cerrada' and c.fecha_cierre = hoy, e || ' ' || c.estado || ' ' || coalesce(c.fecha_cierre::text, 'null'));
 
-  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, %L, 10, %L)', caja, cta, 'deposito', 'prueba'));
+  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, %L, 10, pg_temp.foto(''cuenta'', %2$L), %4$L)', caja, cta, 'deposito', 'prueba'));
   perform pg_temp.anotar('Cerrada no admite depósitos', e <> 'sin error', e);
 
   update public.socios set activo = false, updated_at = now() where id = ana;
@@ -75,7 +92,7 @@ begin
   select estado, fecha_cierre into c from public.cuentas_ahorro where id = cta;
   perform pg_temp.anotar('Con la ficha activa se reabre y pierde la fecha de cierre', e = 'sin error' and c.estado = 'activa' and c.fecha_cierre is null, e || ' ' || c.estado);
 
-  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, %L, 10, %L)', caja, cta, 'deposito', 'prueba'));
+  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, %L, 10, pg_temp.foto(''cuenta'', %2$L), %4$L)', caja, cta, 'deposito', 'prueba'));
   perform pg_temp.anotar('Reabierta admite depósitos', e = 'sin error', e);
 end
 $casos$;

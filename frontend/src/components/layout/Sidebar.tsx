@@ -35,6 +35,10 @@ type SidebarProps =
  * y no como un botón suelto en el pie. Sin caja elegida (por ejemplo, en Mi perfil desde
  * Mis cajas) no se muestran las secciones de una caja ni un rol que no se tiene.
  *
+ * Siempre oscura (docs/IDENTIDAD_VISUAL.md): el <aside> lleva la clase `dark` fija, así que
+ * dentro de él todos los tokens toman sus valores del modo oscuro, esté la aplicación en
+ * claro o en oscuro. No necesita clases ni colores propios.
+ *
  * El enlace activo se marca con fondo surface-2, texto en accion-texto y una barra de
  * 3 px a la izquierda (no con un fondo teñido, que no cumple AA con esta paleta).
  *
@@ -70,11 +74,11 @@ export function Sidebar(props: SidebarProps) {
   // `sangria`: un enlace dentro de un apartado, como "Cambiar caja" en Cajas
   const claseEnlace = (activo: boolean, sangria = false) =>
     [
-      "flex w-full items-center gap-3 border-l-[3px] py-2 pr-3 text-left text-sm whitespace-nowrap transition-colors",
+      "flex min-h-11 w-full items-center gap-3 border-l-[3px] py-2 pr-3 text-left text-base whitespace-nowrap transition-colors",
       sangria ? "pl-12" : "pl-[15px]",
       "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
       activo
-        ? "border-accion-texto bg-surface-2 font-medium text-accion-texto"
+        ? "border-accion-texto bg-surface-2 font-semibold text-accion-texto"
         : "border-transparent text-secondary hover:bg-surface-2 hover:text-primary",
     ].join(" ")
   const etiquetaCajas = conCaja ? "Cambiar caja" : "Mis cajas"
@@ -82,20 +86,23 @@ export function Sidebar(props: SidebarProps) {
   return (
     <aside
       className={[
-        "flex shrink-0 flex-col overflow-hidden border-r border-base bg-surface",
+        // `dark` fijo: la barra usa los valores del modo oscuro en los dos modos
+        "dark flex shrink-0 flex-col overflow-hidden border-r border-base bg-surface text-primary",
         movil
           ? "h-full w-56"
           : `transition-[width] duration-200 motion-reduce:transition-none ${abierto ? "w-56" : "w-14"}`,
       ].join(" ")}
     >
       {/* Caja activa */}
-      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-base px-3">
+      <div className="flex h-16 shrink-0 items-center gap-3 border-b border-base px-3">
         <Avatar url={fotoUrl} icono={Building2} tamano="sm" forma="cuadro" onFalla={refrescar} />
         {abierto &&
           (cajaActiva ? (
             <div className="min-w-0" title={`${ETIQUETA_ROL[rol]} de la caja ${cajaActiva.nombre}`}>
               <p className="truncate text-xs text-secondary">{ETIQUETA_ROL[rol]} de la caja</p>
-              <p className="truncate text-sm font-medium text-primary">{cajaActiva.nombre}</p>
+              <p className="line-clamp-2 text-sm leading-tight font-semibold text-primary">
+                {cajaActiva.nombre}
+              </p>
             </div>
           ) : (
             <p className="truncate text-sm text-secondary">Sin caja elegida</p>
@@ -131,7 +138,7 @@ export function Sidebar(props: SidebarProps) {
         {/* Cajas: un apartado con "Cambiar caja" (o "Mis cajas" si no hay caja elegida) */}
         <div className={conCaja ? "mt-2 border-t border-base pt-2" : undefined}>
           {abierto && (
-            <p className="flex items-center gap-3 px-[18px] py-2 text-xs font-medium text-muted">
+            <p className="flex items-center gap-3 px-[18px] py-2 text-sm font-medium text-muted">
               <Building2 size={18} className="shrink-0" aria-hidden="true" />
               Cajas
             </p>

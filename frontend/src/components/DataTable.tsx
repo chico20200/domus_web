@@ -71,7 +71,7 @@ const ALINEACION: Record<Alineacion, string> = {
 // ya no cabe se desplaza dentro del marco. Desde 768 px no cambia nada.
 function clasesCelda<T>(columna: Columna<T>, fondo: string, primera = false) {
   return [
-    "px-4 py-2",
+    "px-4 py-3",
     primera ? "max-md:min-w-40" : "",
     ALINEACION[columna.alinear ?? "izquierda"],
     // La celda fija necesita fondo propio para tapar lo que pasa por debajo
@@ -119,7 +119,7 @@ export function DataTable<T>({
               <th
                 key={c.clave}
                 scope="col"
-                className={`${clasesCelda(c, "bg-surface-2", i === 0)} bg-surface-2 text-xs font-medium whitespace-nowrap text-secondary`}
+                className={`${clasesCelda(c, "bg-surface-2", i === 0)} bg-surface-2 text-sm font-medium whitespace-nowrap text-secondary`}
               >
                 {c.encabezado}
               </th>
@@ -143,7 +143,7 @@ export function DataTable<T>({
                 </tr>
                 {extra != null && extra !== false && (
                   <tr className="border-b border-base bg-surface-2 last:border-b-0">
-                    <td colSpan={columnas.length} className="px-4 py-2 text-xs text-secondary">
+                    <td colSpan={columnas.length} className="px-4 py-2 text-sm text-secondary">
                       {extra}
                     </td>
                   </tr>
@@ -158,7 +158,7 @@ export function DataTable<T>({
               {columnas.map((c) => (
                 <td
                   key={c.clave}
-                  className={`${clasesCelda(c, "bg-surface-2")} bg-surface-2 font-medium text-primary`}
+                  className={`${clasesCelda(c, "bg-surface-2")} bg-surface-2 font-bold text-primary`}
                 >
                   {c.pie}
                 </td>

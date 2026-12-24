@@ -94,7 +94,7 @@ export function PeriodoCaja({ cajaId }: { cajaId: string }) {
       )}
 
       {!cargando && !errorCarga && !configurado && (
-        <div className="flex gap-3 rounded-lg border-l-[3px] border-estado-alerta bg-surface-2 p-4">
+        <div className="flex gap-3 rounded-lg bg-estado-alerta-suave p-4">
           <span className="flex h-5 shrink-0 items-center">
             <TriangleAlert size={16} className="text-estado-alerta" aria-hidden="true" />
           </span>
@@ -120,7 +120,7 @@ export function PeriodoCaja({ cajaId }: { cajaId: string }) {
           {ciclos.ciclo_actual && (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-col gap-1">
-                <p className="text-xs text-muted">Ciclo actual</p>
+                <p className="text-sm text-muted">Ciclo actual</p>
                 <p className="text-sm font-medium text-primary">
                   Ciclo {ciclos.ciclo_actual.numero} · {ciclos.ciclo_actual.label}
                 </p>
@@ -131,7 +131,7 @@ export function PeriodoCaja({ cajaId }: { cajaId: string }) {
 
           {cerrados.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-xs font-medium text-secondary">Ciclos cerrados</h3>
+              <h3 className="text-sm font-medium text-secondary">Ciclos cerrados</h3>
               <ul className="flex flex-col gap-1">
                 {cerrados.map((c) => (
                   <li

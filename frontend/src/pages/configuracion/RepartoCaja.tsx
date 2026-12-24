@@ -131,7 +131,7 @@ export function RepartoCaja({ cajaId }: { cajaId: string }) {
                     <span className="text-sm font-medium text-primary">
                       {TIPO_REPARTO[t].etiqueta}
                     </span>
-                    <span className="text-xs text-secondary">{TIPO_REPARTO[t].explicacion}</span>
+                    <span className="text-sm text-secondary">{TIPO_REPARTO[t].explicacion}</span>
                   </span>
                 </label>
               )

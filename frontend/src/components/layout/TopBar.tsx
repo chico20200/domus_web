@@ -21,7 +21,7 @@ export function TopBar({ titulo, menu }: TopBarProps) {
   const { cajaActiva } = useCaja()
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-base bg-surface px-4 md:gap-3 md:px-6">
+    <header className="flex h-16 shrink-0 items-center gap-2 border-b border-base bg-surface px-4 md:gap-3 md:px-6">
       {menu && (
         <button
           type="button"
@@ -31,12 +31,14 @@ export function TopBar({ titulo, menu }: TopBarProps) {
           aria-haspopup="dialog"
           aria-expanded={menu.abierto}
           aria-controls={menu.controla}
-          className="-ml-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus md:hidden"
+          className="-ml-1 flex size-10 shrink-0 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus md:hidden"
         >
           <Menu size={20} aria-hidden="true" />
         </button>
       )}
-      <h1 className="min-w-0 flex-1 truncate text-xl font-semibold text-primary">{titulo}</h1>
+      <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight md:text-2xl text-primary">
+        {titulo}
+      </h1>
 
       <div className="flex items-center gap-2">
         <BotonIcono

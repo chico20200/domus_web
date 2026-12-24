@@ -118,7 +118,7 @@ export function DetalleFondo({ cajaId, fondoId, onVolver, onCambio }: Props) {
         }
       >
         <div className="flex flex-col gap-1">
-          <p className="text-xs text-secondary">Saldo del fondo</p>
+          <p className="text-sm text-secondary">Saldo del fondo</p>
           <p className="text-2xl font-semibold text-primary tabular-nums">{moneda(fondo.saldo)}</p>
         </div>
 
@@ -159,7 +159,7 @@ export function DetalleFondo({ cajaId, fondoId, onVolver, onCambio }: Props) {
             onClick={cambiarEstado}
           />
           {fondo.activo && fondo.saldo > 0 && (
-            <p className="text-xs text-secondary">Para cerrarlo, primero retira su saldo.</p>
+            <p className="text-sm text-secondary">Para cerrarlo, primero retira su saldo.</p>
           )}
         </div>
       </Panel>
@@ -191,7 +191,7 @@ export function DetalleFondo({ cajaId, fondoId, onVolver, onCambio }: Props) {
                   <span className="text-primary">
                     {m.tipo === "deposito" ? "Depósito" : "Retiro"}
                   </span>
-                  <span className="text-xs text-secondary">{m.descripcion}</span>
+                  <span className="text-sm text-secondary">{m.descripcion}</span>
                 </div>
               ),
             },

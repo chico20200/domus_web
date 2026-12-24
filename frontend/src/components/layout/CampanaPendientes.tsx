@@ -92,9 +92,9 @@ export function CampanaPendientes({ cajaId }: { cajaId: string }) {
         title={etiqueta}
         aria-expanded={abierto}
         aria-controls={panelId}
-        className="relative flex size-9 shrink-0 md:size-8 items-center justify-center rounded-lg border border-base text-secondary transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus aria-expanded:bg-surface-2 aria-expanded:text-primary"
+        className="relative flex size-10 shrink-0 md:size-9 items-center justify-center rounded-lg border border-base text-secondary transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-focus aria-expanded:bg-surface-2 aria-expanded:text-primary"
       >
-        <Bell size={16} aria-hidden="true" />
+        <Bell size={18} aria-hidden="true" />
         {n > 0 && (
           <span
             aria-hidden="true"
@@ -139,7 +139,7 @@ export function CampanaPendientes({ cajaId }: { cajaId: string }) {
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="text-sm font-medium text-primary">{p.titulo}</span>
-                    <span className="text-xs text-secondary">{p.detalle}</span>
+                    <span className="text-sm text-secondary">{p.detalle}</span>
                   </span>
                   <ChevronRight
                     size={16}

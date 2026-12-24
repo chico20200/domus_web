@@ -154,7 +154,7 @@ function Requisitos({
                       <span className="text-secondary">{r.falta}</span>
                       <Link
                         to={r.enlace.a}
-                        className="w-fit font-medium text-accion-texto underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                        className="w-fit max-md:py-3 font-medium text-accion-texto underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
                       >
                         {r.enlace.texto}
                       </Link>

@@ -52,8 +52,8 @@ export interface FieldBaseProps {
 }
 
 const CONTROL_BASE = [
-  "w-full rounded-lg border bg-surface px-3 py-2",
-  "text-sm text-primary placeholder:text-muted",
+  "min-h-11 w-full rounded-lg border bg-surface px-3 py-2",
+  "text-base text-primary placeholder:text-muted",
   "outline-none transition-colors",
   "focus:ring-1",
   "disabled:cursor-not-allowed disabled:opacity-50",
@@ -104,7 +104,7 @@ export function FieldBase({
       <div className="flex items-center gap-2">
         <label
           htmlFor={controlId}
-          className={`text-sm font-medium text-primary ${ocultarEtiqueta ? "sr-only" : ""}`}
+          className={`text-base font-semibold text-primary ${ocultarEtiqueta ? "sr-only" : ""}`}
         >
           {label}
           {required && (
@@ -131,7 +131,10 @@ export function FieldBase({
       </div>
 
       {mensaje && (
-        <p id={mensajeId} className={`text-xs ${hayError ? "text-destructivo" : "text-muted"}`}>
+        <p
+          id={mensajeId}
+          className={`text-sm ${hayError ? "font-medium text-destructivo" : "text-secondary"}`}
+        >
           {mensaje}
         </p>
       )}

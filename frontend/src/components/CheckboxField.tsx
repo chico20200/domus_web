@@ -59,7 +59,7 @@ export function CheckboxField({
         </label>
       </div>
       {mensaje && (
-        <p id={mensajeId} className={`pl-7 text-xs ${error ? "text-destructivo" : "text-muted"}`}>
+        <p id={mensajeId} className={`pl-7 text-sm ${error ? "text-destructivo" : "text-muted"}`}>
           {mensaje}
         </p>
       )}

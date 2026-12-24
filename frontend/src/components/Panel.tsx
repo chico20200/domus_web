@@ -51,7 +51,7 @@ export function Panel({
         >
           <div className="flex min-w-0 flex-col gap-1">
             {titulo && (
-              <h2 className="flex items-center gap-2 text-base font-semibold text-primary">
+              <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight text-primary">
                 {titulo}
                 {ayuda && <InfoTip ayuda={ayuda} />}
               </h2>

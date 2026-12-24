@@ -36,6 +36,23 @@ end $$;
 create function pg_temp.anotar(p_caso text, p_ok boolean, p_detalle text) returns void
 language sql as $$ insert into resultados (caso, ok, detalle) values (p_caso, p_ok, p_detalle) $$;
 
+-- Desde la 038 todo registro de dinero lleva la foto del comprobante. Esta la pone en el
+-- bucket (como lo haría Storage) en la carpeta del socio o del fondo y devuelve su ruta.
+create function pg_temp.foto(p_tipo text, p_id uuid) returns text
+language plpgsql security definer as $$
+declare v_caja uuid; v_carpeta text; v_ruta text;
+begin
+  case p_tipo
+    when 'cuenta' then select caja_id, socio_id::text into v_caja, v_carpeta from public.cuentas_ahorro where id = p_id;
+    when 'credito' then select caja_id, socio_id::text into v_caja, v_carpeta from public.creditos where id = p_id;
+    when 'socio' then select caja_id, id::text into v_caja, v_carpeta from public.socios where id = p_id;
+    when 'fondo' then select caja_id, 'fondos/' || id into v_caja, v_carpeta from public.fondos_caja where id = p_id;
+  end case;
+  v_ruta := v_caja || '/' || v_carpeta || '/' || gen_random_uuid() || '.jpg';
+  insert into storage.objects (bucket_id, name) values ('comprobantes', v_ruta);
+  return v_ruta;
+end $$;
+
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 do $casos$
@@ -45,7 +62,7 @@ declare
   caja uuid; s1 uuid; credito uuid; pendiente uuid;
   desembolso date := (date_trunc('month', (now() at time zone 'America/Guayaquil')::date) - interval '2 months')::date;
   e text; saldo numeric; n int; cond numeric; cap numeric;
-  adelantar text := 'select public.registrar_pago_adelantado(%L, %L, %s, %L::jsonb)';
+  adelantar text := 'select public.registrar_pago_adelantado(%L, %L, %s, %L::jsonb, pg_temp.foto(''credito'', %2$L))';
   ejemplo text := '[{"numero_cuota":6,"capital":100,"interes_condonado":6},{"numero_cuota":5,"capital":100,"interes_condonado":6},{"numero_cuota":4,"capital":30,"interes_condonado":0}]';
 begin
   insert into auth.users (id, email, aud, role) values
@@ -56,12 +73,14 @@ begin
   insert into public.socios (caja_id, cedula, nombre, apellido) values (caja, '1710034065', 'Ana', 'Uno') returning id into s1;
   insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses)
   values (caja, s1, 600, 12, 6) returning id into credito;
+  perform set_config('role', 'postgres', true);
   update public.creditos set estado = 'activo', fecha_desembolso = desembolso,
     fecha_vencimiento = (desembolso + interval '6 months')::date where id = credito;
+  perform pg_temp.como(coord);
   insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses)
   values (caja, s1, 600, 12, 6) returning id into pendiente;
-  perform public.registrar_pago_credito(caja, credito, 636, 1, 100, 6, 'cuota');
-  perform public.registrar_pago_credito(caja, credito, 530, 2, 100, 6, 'cuota');
+  perform public.registrar_pago_credito(caja, credito, 636, 1, 100, 6, 'cuota', pg_temp.foto('credito', credito));
+  perform public.registrar_pago_credito(caja, credito, 530, 2, 100, 6, 'cuota', pg_temp.foto('credito', credito));
 
   perform set_config('role', 'postgres', true);
   insert into public.miembros_caja (caja_id, user_id, rol, activo) values (caja, socio_u, 'socio', true);

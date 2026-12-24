@@ -20,7 +20,7 @@ export function PasoConfirmacion({ creada, onIrAlDashboard }: Props) {
 
   return (
     <PasoAsistente titulo="La caja quedó creada">
-      <div className="flex gap-3 rounded-lg border-l-[3px] border-estado-ok bg-surface-2 p-4">
+      <div className="flex gap-3 rounded-lg bg-estado-ok-suave p-4">
         <span className="flex h-5 shrink-0 items-center">
           <CircleCheck size={16} className="text-estado-ok" aria-hidden="true" />
         </span>

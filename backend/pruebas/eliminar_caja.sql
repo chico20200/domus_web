@@ -42,6 +42,23 @@ end $$;
 create function pg_temp.anotar(p_caso text, p_ok boolean, p_detalle text) returns void
 language sql as $$ insert into resultados (caso, ok, detalle) values (p_caso, p_ok, coalesce(p_detalle, 'null')) $$;
 
+-- Desde la 038 todo registro de dinero lleva la foto del comprobante. Esta la pone en el
+-- bucket (como lo haría Storage) en la carpeta del socio o del fondo y devuelve su ruta.
+create function pg_temp.foto(p_tipo text, p_id uuid) returns text
+language plpgsql security definer as $$
+declare v_caja uuid; v_carpeta text; v_ruta text;
+begin
+  case p_tipo
+    when 'cuenta' then select caja_id, socio_id::text into v_caja, v_carpeta from public.cuentas_ahorro where id = p_id;
+    when 'credito' then select caja_id, socio_id::text into v_caja, v_carpeta from public.creditos where id = p_id;
+    when 'socio' then select caja_id, id::text into v_caja, v_carpeta from public.socios where id = p_id;
+    when 'fondo' then select caja_id, 'fondos/' || id into v_caja, v_carpeta from public.fondos_caja where id = p_id;
+  end case;
+  v_ruta := v_caja || '/' || v_carpeta || '/' || gen_random_uuid() || '.jpg';
+  insert into storage.objects (bucket_id, name) values ('comprobantes', v_ruta);
+  return v_ruta;
+end $$;
+
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 do $casos$
@@ -72,12 +89,12 @@ begin
     values (caja, 'ELIM01', 'socio', coord, now() + interval '7 days');
 
   perform pg_temp.como(coord);
-  perform public.registrar_movimiento(caja, a1, 'deposito', 100, 'prueba');
-  perform public.registrar_movimiento(caja, p1, 'deposito', 20, 'prueba');
+  perform public.registrar_movimiento(caja, a1, 'deposito', 100, pg_temp.foto('cuenta', a1), 'prueba');
+  perform public.registrar_movimiento(caja, p1, 'deposito', 20, pg_temp.foto('cuenta', p1), 'prueba');
   insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses)
     values (caja, ana, 50, 12, 3) returning id into sol;
   fondo := (public.crear_fondo(caja, 'Fondo de cierre')->>'id')::uuid;
-  perform public.registrar_movimiento_fondo(caja, fondo, 'deposito', 50, 'prueba');
+  perform public.registrar_movimiento_fondo(caja, fondo, 'deposito', 50, 'prueba', pg_temp.foto('fondo', fondo));
 
   e := pg_temp.error_de(format('select public.quitar_caja_eliminada(%L)', caja));
   perform pg_temp.anotar('Una caja que opera no se quita de la lista', e like 'DM409%eliminada%', e);
@@ -102,19 +119,19 @@ begin
   e := pg_temp.error_de(format('select public.registrar_salida(%L, %L, %L::jsonb)', caja, propia, jsonb_build_object(
     'cuentas', jsonb_build_array(jsonb_build_object('id', p1, 'saldo', 20)),
     'creditos', '[]'::jsonb, 'solicitudes', '[]'::jsonb, 'interes', null,
-    'ahorros_entregados', true, 'interes_entregado', true)));
+    'ahorros_entregados', true, 'interes_entregado', true, 'comprobante', pg_temp.foto('socio', propia))));
   perform pg_temp.anotar('Con Ana activa, el coordinador no registra su propia salida', e like 'DM409%otros socios activos%', e);
   e := pg_temp.error_de(format('select public.registrar_salida(%L, %L, %L::jsonb)', caja, ana, jsonb_build_object(
     'cuentas', jsonb_build_array(jsonb_build_object('id', a1, 'saldo', 100)),
     'creditos', '[]'::jsonb, 'solicitudes', jsonb_build_array(sol), 'interes', null,
-    'ahorros_entregados', true, 'interes_entregado', true)));
+    'ahorros_entregados', true, 'interes_entregado', true, 'comprobante', pg_temp.foto('socio', ana))));
   perform pg_temp.anotar('Ana sale con su liquidación', e = 'sin error', e);
   e := pg_temp.error_de(format(q_elim, caja, 'Caja de cierre'));
   perform pg_temp.anotar('Con el coordinador aún activo: rechazada', e like 'DM409%1 socio%', e);
   e := pg_temp.error_de(format('select public.registrar_salida(%L, %L, %L::jsonb)', caja, propia, jsonb_build_object(
     'cuentas', jsonb_build_array(jsonb_build_object('id', p1, 'saldo', 20)),
     'creditos', '[]'::jsonb, 'solicitudes', '[]'::jsonb, 'interes', null,
-    'ahorros_entregados', true, 'interes_entregado', true)));
+    'ahorros_entregados', true, 'interes_entregado', true, 'comprobante', pg_temp.foto('socio', propia))));
   perform pg_temp.anotar('Como último socio, el coordinador registra su propia salida (025)', e = 'sin error', e);
   select activo::text into t from public.miembros_caja where caja_id = caja and user_id = coord;
   perform pg_temp.anotar('Y conserva su acceso a la caja', t = 'true', t);
@@ -123,7 +140,7 @@ begin
   e := pg_temp.error_de(format(q_elim, caja, 'Caja de cierre'));
   perform pg_temp.anotar('Con dinero en un fondo: rechazada', e like 'DM409%fondo%', e);
 
-  perform public.registrar_movimiento_fondo(caja, fondo, 'retiro', 50, 'cierre de la caja');
+  perform public.registrar_movimiento_fondo(caja, fondo, 'retiro', 50, 'cierre de la caja', pg_temp.foto('fondo', fondo));
   r := public.requisitos_eliminar_caja(caja);
   perform pg_temp.anotar('Ya no falta nada', (r->>'puede_eliminar')::boolean, r::text);
 
@@ -136,7 +153,7 @@ begin
   e := pg_temp.error_de(format(q_elim, caja, 'Caja de cierre'));
   perform pg_temp.anotar('No se elimina dos veces', e like 'DM409%ya está eliminada%', e);
 
-  e := pg_temp.error_de(format('select public.registrar_movimiento_fondo(%L, %L, %L, 10, %L)', caja, fondo, 'deposito', 'prueba'));
+  e := pg_temp.error_de(format('select public.registrar_movimiento_fondo(%L, %L, %L, 10, %L, pg_temp.foto(''fondo'', %2$L))', caja, fondo, 'deposito', 'prueba'));
   perform pg_temp.anotar('No admite movimientos', e <> 'sin error', e);
   e := pg_temp.error_de(format('insert into public.socios (caja_id, cedula, nombre, apellido) values (%L, %L, %L, %L)', caja, '1710034065', 'Luis', 'Mora'));
   perform pg_temp.anotar('No admite socios nuevos', e like '42501%', e);

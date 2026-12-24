@@ -40,6 +40,23 @@ end $$;
 create function pg_temp.anotar(p_caso text, p_ok boolean, p_detalle text) returns void
 language sql as $$ insert into resultados (caso, ok, detalle) values (p_caso, p_ok, coalesce(p_detalle, 'null')) $$;
 
+-- Desde la 038 todo registro de dinero lleva la foto del comprobante. Esta la pone en el
+-- bucket (como lo haría Storage) en la carpeta del socio o del fondo y devuelve su ruta.
+create function pg_temp.foto(p_tipo text, p_id uuid) returns text
+language plpgsql security definer as $$
+declare v_caja uuid; v_carpeta text; v_ruta text;
+begin
+  case p_tipo
+    when 'cuenta' then select caja_id, socio_id::text into v_caja, v_carpeta from public.cuentas_ahorro where id = p_id;
+    when 'credito' then select caja_id, socio_id::text into v_caja, v_carpeta from public.creditos where id = p_id;
+    when 'socio' then select caja_id, id::text into v_caja, v_carpeta from public.socios where id = p_id;
+    when 'fondo' then select caja_id, 'fondos/' || id into v_caja, v_carpeta from public.fondos_caja where id = p_id;
+  end case;
+  v_ruta := v_caja || '/' || v_carpeta || '/' || gen_random_uuid() || '.jpg';
+  insert into storage.objects (bucket_id, name) values ('comprobantes', v_ruta);
+  return v_ruta;
+end $$;
+
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 do $casos$
@@ -83,10 +100,10 @@ begin
   values (caja, luis, 600, 12, 6, 636, 106, 636, 'activo', desembolso, desembolso + 180) returning id into crl;
 
   perform pg_temp.como(coord);
-  perform public.registrar_movimiento(caja, a1, 'deposito', 1000, 'prueba');
-  perform public.registrar_movimiento(caja, a2, 'deposito', 500, 'prueba');
-  perform public.registrar_movimiento(caja, l1, 'deposito', 100, 'prueba');
-  perform public.registrar_pago_credito(caja, cr, 1344, 1, 100, 12, 'cuota');
+  perform public.registrar_movimiento(caja, a1, 'deposito', 1000, pg_temp.foto('cuenta', a1), 'prueba');
+  perform public.registrar_movimiento(caja, a2, 'deposito', 500, pg_temp.foto('cuenta', a2), 'prueba');
+  perform public.registrar_movimiento(caja, l1, 'deposito', 100, pg_temp.foto('cuenta', l1), 'prueba');
+  perform public.registrar_pago_credito(caja, cr, 1344, 1, 100, 12, 'cuota', pg_temp.foto('credito', cr));
   insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses)
   values (caja, ana, 300, 12, 3) returning id into sol;
 
@@ -103,7 +120,7 @@ begin
     'interes', jsonb_build_object('monto', 18.37, 'ciclo_numero', 3, 'ciclo_inicio', date_trunc('year', hoy)::date,
                                   'ciclo_fin', (date_trunc('year', hoy) + interval '1 year - 1 day')::date, 'tipo', 'diferenciada'),
     'detalle', jsonb_build_object('nota', 'prueba'),
-    'ahorros_entregados', true, 'interes_entregado', true);
+    'ahorros_entregados', true, 'interes_entregado', true, 'comprobante', pg_temp.foto('socio', ana));
 
   -- Quién
   perform pg_temp.como(tes);
@@ -169,7 +186,7 @@ begin
                 'interes_condonado', case when k <= 3 then 0 else 6 end) order by k)
           from generate_series(1, 6) k))),
     'solicitudes', '[]'::jsonb, 'interes', null,
-    'ahorros_entregados', true, 'interes_entregado', true);
+    'ahorros_entregados', true, 'interes_entregado', true, 'comprobante', pg_temp.foto('socio', luis));
   e := pg_temp.error_de(format(q_salida, caja, luis, plan));
   perform pg_temp.anotar('Ahorros que no cubren la deuda: no sale', e like 'DM409%no cubren%', e);
   n := (select count(*) from public.pagos_credito where credito_id = crl);

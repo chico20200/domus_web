@@ -120,7 +120,7 @@ export function InfoTip({ ayuda }: InfoTipProps) {
         </p>
         {PARTES.map(({ clave, etiqueta }) => (
           <div key={clave} className="flex flex-col gap-1">
-            <p className="text-xs font-medium text-secondary">{etiqueta}</p>
+            <p className="text-sm font-medium text-secondary">{etiqueta}</p>
             <p className="text-sm font-normal text-primary">{ayuda[clave]}</p>
           </div>
         ))}

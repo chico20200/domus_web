@@ -155,7 +155,7 @@ function Dashboard({ cajaId, nombreCaja, esCoordinador }: DashboardProps) {
               celda: (t) => (
                 <div className="flex flex-col">
                   <span>{t.tipo === "deposito" ? "Depósito" : "Retiro"}</span>
-                  {t.descripcion && <span className="text-xs text-secondary">{t.descripcion}</span>}
+                  {t.descripcion && <span className="text-sm text-secondary">{t.descripcion}</span>}
                 </div>
               ),
             },

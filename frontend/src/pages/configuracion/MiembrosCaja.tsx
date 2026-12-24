@@ -129,7 +129,7 @@ export function MiembrosCaja({ cajaId, esCoordinador }: MiembrosCajaProps) {
                     {esYo && <span className="font-normal text-muted"> (tú)</span>}
                   </p>
                   {m.profiles?.nombre && (
-                    <p className="truncate text-xs text-secondary">{m.email}</p>
+                    <p className="truncate text-sm text-secondary">{m.email}</p>
                   )}
                 </div>
 

@@ -109,7 +109,7 @@ export function AppLayout({ children, titulo }: AppLayoutProps) {
         {cajaActiva?.estado === "bloqueada" && (
           <div
             role="status"
-            className="flex items-start gap-3 border-b border-base border-l-[3px] border-l-destructivo bg-surface-2 px-4 py-3 text-sm md:px-6"
+            className="flex items-start gap-3 border-b border-base bg-destructivo-suave px-4 py-3 text-sm md:px-6"
           >
             <Lock size={18} className="mt-0.5 shrink-0 text-destructivo" aria-hidden="true" />
             <p className="text-primary">
@@ -128,7 +128,7 @@ export function AppLayout({ children, titulo }: AppLayoutProps) {
         {cajaActiva?.estado === "eliminada" && (
           <div
             role="status"
-            className="flex items-start gap-3 border-b border-base border-l-[3px] border-l-destructivo bg-surface-2 px-4 py-3 text-sm md:px-6"
+            className="flex items-start gap-3 border-b border-base bg-destructivo-suave px-4 py-3 text-sm md:px-6"
           >
             <Trash2 size={18} className="mt-0.5 shrink-0 text-destructivo" aria-hidden="true" />
             <p className="text-primary">

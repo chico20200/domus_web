@@ -291,7 +291,7 @@ function columnas({
             <button type="button" onClick={() => onAbrir(c.id)} className={enlace}>
               {nombreSocio(c.socios)}
             </button>
-            <span className="text-xs text-secondary">Cuenta {c.numero_cuenta}</span>
+            <span className="text-sm text-secondary">Cuenta {c.numero_cuenta}</span>
           </div>
         ) : (
           <button type="button" onClick={() => onAbrir(c.id)} className={enlace}>

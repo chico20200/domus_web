@@ -59,6 +59,23 @@ end $$;
 create function pg_temp.anotar(p_caso text, p_ok boolean, p_detalle text) returns void
 language sql as $$ insert into resultados (caso, ok, detalle) values (p_caso, p_ok, p_detalle) $$;
 
+-- Desde la 038 todo registro de dinero lleva la foto del comprobante. Esta la pone en el
+-- bucket (como lo haría Storage) en la carpeta del socio o del fondo y devuelve su ruta.
+create function pg_temp.foto(p_tipo text, p_id uuid) returns text
+language plpgsql security definer as $$
+declare v_caja uuid; v_carpeta text; v_ruta text;
+begin
+  case p_tipo
+    when 'cuenta' then select caja_id, socio_id::text into v_caja, v_carpeta from public.cuentas_ahorro where id = p_id;
+    when 'credito' then select caja_id, socio_id::text into v_caja, v_carpeta from public.creditos where id = p_id;
+    when 'socio' then select caja_id, id::text into v_caja, v_carpeta from public.socios where id = p_id;
+    when 'fondo' then select caja_id, 'fondos/' || id into v_caja, v_carpeta from public.fondos_caja where id = p_id;
+  end case;
+  v_ruta := v_caja || '/' || v_carpeta || '/' || gen_random_uuid() || '.jpg';
+  insert into storage.objects (bucket_id, name) values ('comprobantes', v_ruta);
+  return v_ruta;
+end $$;
+
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 create temp table ids (
@@ -110,21 +127,26 @@ begin
   values (caja_a, ficha_socio, 'CA-PRUEBA-1', 0, 'activa') returning id into cuenta_socio;
   insert into public.cuentas_ahorro (caja_id, socio_id, numero_cuenta, saldo, estado)
   values (caja_a, ficha_otra, 'CA-PRUEBA-2', 0, 'activa') returning id into cuenta_otra;
-  perform public.registrar_movimiento(caja_a, cuenta_socio, 'deposito', 100, 'prueba');
-  perform public.registrar_movimiento(caja_a, cuenta_otra, 'deposito', 250, 'prueba');
+  perform public.registrar_movimiento(caja_a, cuenta_socio, 'deposito', 100, pg_temp.foto('cuenta', cuenta_socio), 'prueba');
+  perform public.registrar_movimiento(caja_a, cuenta_otra, 'deposito', 250, pg_temp.foto('cuenta', cuenta_otra), 'prueba');
   insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses,
                                monto_total, cuota_mensual, saldo_pendiente, estado)
   values (caja_a, ficha_otra, 300, 12, 3, 309, 103, 309, 'pendiente') returning id into credito;
+  -- Activado como postgres: con el token, aprobar va por aprobar_credito con su foto (038)
+  perform set_config('role', 'postgres', true);
   update public.creditos set estado = 'activo', fecha_desembolso = '2025-02-01',
     fecha_vencimiento = '2025-05-01' where id = credito;
-  perform public.registrar_pago_credito(caja_a, credito, 309, 1, 100, 3, 'cuota');
+  perform pg_temp.como(tes_a);
+  perform public.registrar_pago_credito(caja_a, credito, 309, 1, 100, 3, 'cuota', pg_temp.foto('credito', credito));
   -- Un crédito del propio socio, con un pago: lo ve en "Mis créditos" (T27)
   insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses,
                                monto_total, cuota_mensual, saldo_pendiente, estado)
   values (caja_a, ficha_socio, 200, 12, 2, 204, 102, 204, 'pendiente') returning id into credito_propio;
+  perform set_config('role', 'postgres', true);
   update public.creditos set estado = 'activo', fecha_desembolso = '2025-02-01',
     fecha_vencimiento = '2025-04-01' where id = credito_propio;
-  perform public.registrar_pago_credito(caja_a, credito_propio, 204, 1, 100, 2, 'cuota');
+  perform pg_temp.como(tes_a);
+  perform public.registrar_pago_credito(caja_a, credito_propio, 204, 1, 100, 2, 'cuota', pg_temp.foto('credito', credito_propio));
   -- Dos solicitudes de la otra persona: una pendiente y una rechazada con su motivo (E9-T2)
   insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses)
   values (caja_a, ficha_otra, 150, 12, 3) returning id into solicitud;
@@ -146,12 +168,12 @@ begin
   values (caja_b, '1104680135', 'Socio', 'De B') returning id into ficha_b;
   insert into public.cuentas_ahorro (caja_id, socio_id, numero_cuenta, saldo, estado)
   values (caja_b, ficha_b, 'CA-PRUEBA-B', 0, 'activa') returning id into cuenta_b;
-  perform public.registrar_movimiento(caja_b, cuenta_b, 'deposito', 75, 'prueba');
+  perform public.registrar_movimiento(caja_b, cuenta_b, 'deposito', 75, pg_temp.foto('cuenta', cuenta_b), 'prueba');
   -- Etapa 7: la ficha de B sale con su liquidación (deja una liquidación y un periodo cerrado)
   perform public.registrar_salida(caja_b, ficha_b, jsonb_build_object(
     'cuentas', jsonb_build_array(jsonb_build_object('id', cuenta_b, 'saldo', 75)),
     'creditos', '[]'::jsonb, 'solicitudes', '[]'::jsonb, 'interes', null,
-    'ahorros_entregados', true, 'interes_entregado', true));
+    'ahorros_entregados', true, 'interes_entregado', true, 'comprobante', pg_temp.foto('socio', ficha_b)));
 
   perform pg_temp.como(null);
   perform set_config('role', 'postgres', true);
@@ -187,7 +209,7 @@ begin
   e := pg_temp.error_de(format(
     'insert into public.socios (caja_id, cedula, nombre, apellido) values (%L, ''1710034065'', ''Xavier'', ''Yánez'')', i.caja_b));
   perform pg_temp.anotar('Tesorero de A no registra fichas en B', e = '42501', e);
-  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, ''deposito'', 5)', i.caja_b, i.cuenta_b));
+  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, ''deposito'', 5, pg_temp.foto(''cuenta'', %2$L))', i.caja_b, i.cuenta_b));
   perform pg_temp.anotar('Tesorero de A no deposita en una cuenta de B', e = 'DM404', e);
   e := pg_temp.error_de(format('select * from public.correos_miembros(%L)', i.caja_b));
   perform pg_temp.anotar('Tesorero de A no lee los correos de los miembros de B', e = 'DM403', e);
@@ -223,7 +245,7 @@ begin
   perform pg_temp.anotar('Socio de A no ve los códigos de invitación', n = 0, n::text);
   n := pg_temp.contar('select 1 from public.miembros_caja');
   perform pg_temp.anotar('Socio de A ve solo su propia membresía', n = 1, n::text);
-  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, ''deposito'', 5)', i.caja_a, i.cuenta_socio));
+  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, ''deposito'', 5, pg_temp.foto(''cuenta'', %2$L))', i.caja_a, i.cuenta_socio));
   perform pg_temp.anotar('Socio de A no registra depósitos, ni en su cuenta', e in ('DM404', '42501'), e);
   e := pg_temp.error_de(format('select * from public.correos_miembros(%L)', i.caja_a));
   perform pg_temp.anotar('Socio de A no lee los correos de los miembros', e = 'DM403', e);
@@ -252,7 +274,7 @@ begin
   n := pg_temp.contar('select 1 from public.cajas') + pg_temp.contar('select 1 from public.socios')
      + pg_temp.contar('select 1 from public.cuentas_ahorro') + pg_temp.contar('select 1 from public.transacciones');
   perform pg_temp.anotar('Sin sesión no se ve nada', n = 0, n::text);
-  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, ''deposito'', 5)', i.caja_a, i.cuenta_otra));
+  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, ''deposito'', 5, pg_temp.foto(''cuenta'', %2$L))', i.caja_a, i.cuenta_otra));
   perform pg_temp.anotar('Sin sesión no se llama a las funciones de escritura', e = '42501', e);
 
   -- 5. Tablas del administrador del sistema: ninguna cuenta las lee con la clave pública
@@ -304,7 +326,7 @@ begin
   perform pg_temp.como(i.tes_a);
   n := pg_temp.contar(format('select 1 from public.socios where caja_id = %L', i.caja_a));
   perform pg_temp.anotar('Caja bloqueada: el tesorero sigue leyendo', n = 2, n::text);
-  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, ''deposito'', 5)', i.caja_a, i.cuenta_otra));
+  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, ''deposito'', 5, pg_temp.foto(''cuenta'', %2$L))', i.caja_a, i.cuenta_otra));
   perform pg_temp.anotar('Caja bloqueada: no admite depósitos', e = 'DM409', e);
   e := pg_temp.error_de(format(
     'insert into public.socios (caja_id, cedula, nombre, apellido) values (%L, ''1104680135'', ''Xavier'', ''Yánez'')', i.caja_a));

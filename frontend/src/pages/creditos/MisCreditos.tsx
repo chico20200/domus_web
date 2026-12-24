@@ -85,13 +85,13 @@ export function MisCreditos({ cajaId, nombreCaja }: { cajaId: string; nombreCaja
           <button type="button" onClick={() => setSeleccionado(c.id)} className={enlace}>
             Crédito {numeroCredito(c.numero)}
           </button>
-          <span className="text-xs text-secondary">
+          <span className="text-sm text-secondary">
             {c.plazo_meses} meses · {porcentaje(c.tasa_interes)}
             {conDesembolso && c.fecha_desembolso ? ` · desde el ${fecha(c.fecha_desembolso)}` : ""}
             {!conDesembolso && c.created_at ? ` · pedida el ${fecha(c.created_at)}` : ""}
           </span>
           {c.estado === "rechazado" && (
-            <span className="text-xs text-secondary">
+            <span className="text-sm text-secondary">
               Rechazada{c.rechazado_en ? ` el ${fecha(c.rechazado_en)}` : ""}
               {c.motivo_rechazo ? `. Motivo: ${c.motivo_rechazo}` : ""}
             </span>

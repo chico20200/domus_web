@@ -175,7 +175,7 @@ export function DetalleCredito({
             ["Saldo pendiente", c.saldo_pendiente],
           ].map(([etiqueta, valor]) => (
             <div key={etiqueta} className="flex flex-col gap-1">
-              <dt className="text-xs text-secondary">{etiqueta}</dt>
+              <dt className="text-sm text-secondary">{etiqueta}</dt>
               <dd className="text-base font-medium text-primary tabular-nums">
                 {/* Una solicitud rechazada no es deuda (E9-T2) */}
                 {etiqueta === "Saldo pendiente" && c.estado === "rechazado"

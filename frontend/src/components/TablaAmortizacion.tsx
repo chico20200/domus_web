@@ -2,6 +2,7 @@
 import { useCallback } from "react"
 import { Download, HandCoins } from "lucide-react"
 import jsPDF from "jspdf"
+import { dibujarMarca } from "../lib/marcaPdf"
 import autoTable, { type RowInput } from "jspdf-autotable"
 import { Modal } from "./Modal"
 import { Button } from "./Button"
@@ -79,6 +80,7 @@ function descargarPDF(data: GetAmortizacionResponse, nombreCaja: string) {
   })
 
   const doc = new jsPDF()
+  dibujarMarca(doc, 14)
   doc.setFontSize(16)
   doc.text("Tabla de amortización", 14, 18)
   doc.setFontSize(10)
@@ -233,7 +235,7 @@ export function TablaAmortizacion({ cajaId, creditoId, nombreCaja, onCerrar }: P
               ],
             ].map(([etiqueta, valor]) => (
               <div key={etiqueta} className="flex flex-col gap-1 rounded-lg bg-surface-2 p-3">
-                <dt className="text-xs text-secondary">{etiqueta}</dt>
+                <dt className="text-sm text-secondary">{etiqueta}</dt>
                 <dd className="text-sm font-medium text-primary tabular-nums">{valor}</dd>
               </div>
             ))}

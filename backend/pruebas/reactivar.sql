@@ -36,6 +36,23 @@ end $$;
 create function pg_temp.anotar(p_caso text, p_ok boolean, p_detalle text) returns void
 language sql as $$ insert into resultados (caso, ok, detalle) values (p_caso, p_ok, coalesce(p_detalle, 'null')) $$;
 
+-- Desde la 038 todo registro de dinero lleva la foto del comprobante. Esta la pone en el
+-- bucket (como lo haría Storage) en la carpeta del socio o del fondo y devuelve su ruta.
+create function pg_temp.foto(p_tipo text, p_id uuid) returns text
+language plpgsql security definer as $$
+declare v_caja uuid; v_carpeta text; v_ruta text;
+begin
+  case p_tipo
+    when 'cuenta' then select caja_id, socio_id::text into v_caja, v_carpeta from public.cuentas_ahorro where id = p_id;
+    when 'credito' then select caja_id, socio_id::text into v_caja, v_carpeta from public.creditos where id = p_id;
+    when 'socio' then select caja_id, id::text into v_caja, v_carpeta from public.socios where id = p_id;
+    when 'fondo' then select caja_id, 'fondos/' || id into v_caja, v_carpeta from public.fondos_caja where id = p_id;
+  end case;
+  v_ruta := v_caja || '/' || v_carpeta || '/' || gen_random_uuid() || '.jpg';
+  insert into storage.objects (bucket_id, name) values ('comprobantes', v_ruta);
+  return v_ruta;
+end $$;
+
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 do $casos$
@@ -61,11 +78,11 @@ begin
   insert into public.cuentas_ahorro (caja_id, socio_id, numero_cuenta) values (caja, ana, 'RE-001') returning id into a1;
 
   perform pg_temp.como(coord);
-  perform public.registrar_movimiento(caja, a1, 'deposito', 200, 'prueba');
+  perform public.registrar_movimiento(caja, a1, 'deposito', 200, pg_temp.foto('cuenta', a1), 'prueba');
   e := pg_temp.error_de(format(q_salida, caja, ana, jsonb_build_object(
     'cuentas', jsonb_build_array(jsonb_build_object('id', a1, 'saldo', 200)),
     'creditos', '[]'::jsonb, 'solicitudes', '[]'::jsonb, 'interes', null,
-    'ahorros_entregados', true, 'interes_entregado', true)));
+    'ahorros_entregados', true, 'interes_entregado', true, 'comprobante', pg_temp.foto('socio', ana))));
   perform pg_temp.anotar('Ana sale con su liquidación', e = 'sin error', e);
 
   perform pg_temp.como(tes);

@@ -34,6 +34,23 @@ end $$;
 create function pg_temp.anotar(p_caso text, p_ok boolean, p_detalle text) returns void
 language sql as $$ insert into resultados (caso, ok, detalle) values (p_caso, p_ok, p_detalle) $$;
 
+-- Desde la 038 todo registro de dinero lleva la foto del comprobante. Esta la pone en el
+-- bucket (como lo haría Storage) en la carpeta del socio o del fondo y devuelve su ruta.
+create function pg_temp.foto(p_tipo text, p_id uuid) returns text
+language plpgsql security definer as $$
+declare v_caja uuid; v_carpeta text; v_ruta text;
+begin
+  case p_tipo
+    when 'cuenta' then select caja_id, socio_id::text into v_caja, v_carpeta from public.cuentas_ahorro where id = p_id;
+    when 'credito' then select caja_id, socio_id::text into v_caja, v_carpeta from public.creditos where id = p_id;
+    when 'socio' then select caja_id, id::text into v_caja, v_carpeta from public.socios where id = p_id;
+    when 'fondo' then select caja_id, 'fondos/' || id into v_caja, v_carpeta from public.fondos_caja where id = p_id;
+  end case;
+  v_ruta := v_caja || '/' || v_carpeta || '/' || gen_random_uuid() || '.jpg';
+  insert into storage.objects (bucket_id, name) values ('comprobantes', v_ruta);
+  return v_ruta;
+end $$;
+
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 do $casos$
@@ -53,11 +70,17 @@ begin
   insert into public.socios (caja_id, cedula, nombre, apellido) values (caja, '1710034065', 'Ana', 'Uno') returning id into s1;
   insert into public.socios (caja_id, cedula, nombre, apellido) values (caja, '1104680135', 'Beto', 'Dos') returning id into s2;
   insert into public.cuentas_ahorro (caja_id, socio_id, numero_cuenta) values (caja, s1, 'CA-COMP-1') returning id into cuenta;
-  mov := ((public.registrar_movimiento(caja, cuenta, 'deposito', 50))->'transaccion'->>'id')::uuid;
+  -- Un movimiento y un pago "de antes de la 038", sin foto: se crean con las funciones
+  -- internas como postgres (los permisos del coordinador siguen en el JWT)
+  perform set_config('role', 'postgres', true);
+  mov := ((private.registrar_movimiento_interno(caja, cuenta, 'deposito', 50, ''))->'transaccion'->>'id')::uuid;
+  perform pg_temp.como(coord);
   insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses)
   values (caja, s1, 300, 12, 3) returning id into credito;
+  perform set_config('role', 'postgres', true);
   update public.creditos set estado = 'activo', fecha_desembolso = '2026-01-01', fecha_vencimiento = '2026-04-01' where id = credito;
-  pago := ((public.registrar_pago_credito(caja, credito, 309, 1, 100, 3, 'cuota'))->'pago'->>'id')::uuid;
+  pago := ((private.registrar_pago_credito_interno(caja, credito, 309, 1, 100, 3, 'cuota', null, 0, null))->'pago'->>'id')::uuid;
+  perform pg_temp.como(coord);
   execute format(subir, caja || '/' || s1 || '/m.jpg');
   execute format(subir, caja || '/' || s1 || '/p.jpg');
   execute format(subir, caja || '/' || s2 || '/otro.jpg');

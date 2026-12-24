@@ -82,7 +82,7 @@ export function EditorFoto({
             />
           )}
         </div>
-        {ayuda && <p className="text-xs text-secondary">{ayuda}</p>}
+        {ayuda && <p className="text-sm text-secondary">{ayuda}</p>}
       </div>
       <input
         ref={entrada}

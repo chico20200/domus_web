@@ -193,7 +193,7 @@ function Reportes({ cajaId, esCoordinador }: { cajaId: string; esCoordinador: bo
             {s.nombre}
           </button>
           {!s.activo && s.fecha_salida && (
-            <span className="text-xs text-secondary">Salió el {fecha(s.fecha_salida)}</span>
+            <span className="text-sm text-secondary">Salió el {fecha(s.fecha_salida)}</span>
           )}
         </span>
       ),
@@ -334,10 +334,7 @@ function Reportes({ cajaId, esCoordinador }: { cajaId: string; esCoordinador: bo
         </section>
 
         {!dist.validacion.cuadra && (
-          <div
-            role="alert"
-            className="flex items-start gap-3 rounded-lg border-l-[3px] border-destructivo bg-surface-2 p-4"
-          >
+          <div role="alert" className="flex items-start gap-3 rounded-lg bg-destructivo-suave p-4">
             <span className="flex h-5 shrink-0 items-center">
               <TriangleAlert size={18} className="text-destructivo" aria-hidden="true" />
             </span>

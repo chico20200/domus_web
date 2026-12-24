@@ -127,7 +127,7 @@ export function DetalleCuenta({
         acciones={<Badge tono={estado.tono} label={estado.etiqueta} />}
       >
         <div className="flex flex-col gap-1">
-          <p className="text-xs text-secondary">Saldo disponible</p>
+          <p className="text-sm text-secondary">Saldo disponible</p>
           <p className="text-2xl font-semibold text-primary tabular-nums">{moneda(cuenta.saldo)}</p>
         </div>
         {operable && (
@@ -166,7 +166,7 @@ export function DetalleCuenta({
               />
             </div>
             {conSaldo && (
-              <p className="text-xs text-secondary">
+              <p className="text-sm text-secondary">
                 Para cerrarla, el saldo tiene que estar en $0,00: registra primero el retiro de{" "}
                 {moneda(cuenta.saldo)}.
               </p>
@@ -186,7 +186,7 @@ export function DetalleCuenta({
                 />
               </div>
             ) : (
-              <p className="text-xs text-secondary">
+              <p className="text-sm text-secondary">
                 La ficha de {titular} está inactiva: para reabrir la cuenta, primero reactívala en
                 Socios.
               </p>
@@ -222,7 +222,7 @@ export function DetalleCuenta({
                   <span className="text-primary">
                     {t.tipo === "deposito" ? "Depósito" : "Retiro"}
                   </span>
-                  {t.descripcion && <span className="text-xs text-secondary">{t.descripcion}</span>}
+                  {t.descripcion && <span className="text-sm text-secondary">{t.descripcion}</span>}
                 </div>
               ),
             },

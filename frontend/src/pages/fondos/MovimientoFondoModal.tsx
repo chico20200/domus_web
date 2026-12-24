@@ -130,7 +130,7 @@ export function MovimientoFondoModal({ tipo, cajaId, fondo, onCerrar, onHecho }:
               <dd className="text-right text-primary">{descripcion.trim()}</dd>
             </div>
           </dl>
-          <p className="text-xs text-secondary">Un movimiento registrado no se puede deshacer.</p>
+          <p className="text-sm text-secondary">Un movimiento registrado no se puede deshacer.</p>
         </div>
       </Modal>
     )

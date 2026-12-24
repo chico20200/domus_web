@@ -151,7 +151,7 @@ function Pagos({ cajaId }: { cajaId: string }) {
               celda: (c) => (
                 <div className="flex flex-col">
                   <span className="font-medium text-primary">{nombreSocio(c.socios)}</span>
-                  <span className="text-xs text-secondary">
+                  <span className="text-sm text-secondary">
                     {numeroCredito(c.numero)} · {c.plazo_meses} meses · {porcentaje(c.tasa_interes)}
                   </span>
                 </div>
@@ -185,6 +185,7 @@ function Pagos({ cajaId }: { cajaId: string }) {
                 <Button
                   label="Registrar pago"
                   variant="secondary"
+                  compacto
                   icon={HandCoins}
                   ariaLabel={`Registrar pago de ${nombreSocio(c.socios)}`}
                   onClick={() => setPago({ credito: c, tipo: null })}
