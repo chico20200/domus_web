@@ -4,6 +4,8 @@ import type { LucideIcon } from "lucide-react"
 /**
  * Estado vacío (especificaciones §3, EmptyState). Reemplaza los bloques "Aún no hay…".
  *
+ * El ícono va en una celda de panal (clase `hexagono` de index.css).
+ *
  * Dice qué falta y, si el usuario puede resolverlo, ofrece la acción:
  *
  *   <EmptyState icono={Users} titulo="Aún no hay socios"
@@ -26,13 +28,13 @@ export function EmptyState({ titulo, descripcion, icono: Icono, accion }: EmptyS
   return (
     <div className="flex flex-col items-center justify-center gap-4 px-4 py-12 text-center">
       {Icono && (
-        <span className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-muted">
+        <span className="hexagono flex h-16 w-14 items-center justify-center bg-accion-suave text-accion-texto">
           <Icono size={24} aria-hidden="true" />
         </span>
       )}
       <div className="flex max-w-sm flex-col gap-1">
-        <p className="text-base font-medium text-primary">{titulo}</p>
-        {descripcion && <p className="text-sm text-secondary">{descripcion}</p>}
+        <p className="text-lg font-bold text-primary">{titulo}</p>
+        {descripcion && <p className="text-base text-secondary">{descripcion}</p>}
       </div>
       {accion}
     </div>

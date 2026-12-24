@@ -8,8 +8,8 @@ import type { LucideIcon } from "lucide-react"
  *
  * `destacada` marca la métrica principal de una rejilla (el saldo total en el Dashboard).
  * No lleva relleno naranja como la Card vieja: el relleno de acción queda para el botón
- * principal (§2.2), y una tarjeta naranja competía con él. Se destaca con un borde y el
- * valor en el color de acción.
+ * principal (§2.2), y una tarjeta naranja competía con él. Se destaca con un borde de
+ * 2 px en el color de acción y el valor un paso más grande en pantallas anchas.
  */
 
 interface StatCardProps {
@@ -30,25 +30,23 @@ export function StatCard({
   return (
     <div
       className={[
-        "flex flex-col gap-2 rounded-xl border bg-surface p-4",
-        destacada ? "border-accion-texto" : "border-base",
+        "flex flex-col gap-1 rounded-xl bg-surface",
+        destacada ? "border-2 border-accion-texto p-[15px]" : "border border-base p-4",
       ].join(" ")}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium tracking-wide text-secondary uppercase">
-          {etiqueta}
-        </span>
-        {Icono && <Icono size={16} className="shrink-0 text-muted" aria-hidden="true" />}
+        <span className="text-sm font-medium text-secondary">{etiqueta}</span>
+        {Icono && <Icono size={20} className="shrink-0 text-muted" aria-hidden="true" />}
       </div>
       <span
         className={[
-          "text-2xl font-semibold tabular-nums",
-          destacada ? "text-accion-texto" : "text-primary",
+          "font-bold tracking-tight text-primary tabular-nums",
+          destacada ? "text-2xl xl:text-3xl" : "text-2xl",
         ].join(" ")}
       >
         {valor}
       </span>
-      {detalle && <span className="text-xs text-muted">{detalle}</span>}
+      {detalle && <span className="text-sm text-secondary">{detalle}</span>}
     </div>
   )
 }

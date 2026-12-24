@@ -102,7 +102,7 @@ export function ConfirmarPagoModal({
             </p>
 
             {cuota.vencida && (
-              <div className="flex gap-3 rounded-lg border-l-[3px] border-destructivo bg-surface-2 p-3">
+              <div className="flex gap-3 rounded-lg bg-destructivo-suave p-3">
                 <span className="flex h-5 shrink-0 items-center">
                   <TriangleAlert size={16} className="text-destructivo" aria-hidden="true" />
                 </span>
@@ -146,7 +146,7 @@ export function ConfirmarPagoModal({
                   </div>
                 </dl>
                 <CampoComprobante valor={foto} onCambio={setFoto} />
-                <p className="text-xs text-muted">Un pago registrado no se puede deshacer.</p>
+                <p className="text-sm text-muted">Un pago registrado no se puede deshacer.</p>
               </>
             )}
           </>

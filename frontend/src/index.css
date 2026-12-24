@@ -44,6 +44,10 @@
  * docs/SISTEMA_DE_DISENO.md
  */
 
+@theme {
+  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+}
+
 @theme static {
   /* Relleno de la acción principal. #b26000 da 4,6:1 con texto blanco: es lo más claro posible */
   --color-accion-primaria: #b26000;
@@ -58,6 +62,11 @@
   --color-destructivo-hover: #a23921;
   --color-estado-ok: #47772a;
   --color-estado-alerta: #8a6500;
+  /* Fondos suaves de los avisos. Encima, text-primary o text-secondary; el color del estado solo en el ícono */
+  --color-accion-suave: #f8e9d6;
+  --color-estado-ok-suave: #e3ebdc;
+  --color-estado-alerta-suave: #f7efd2;
+  --color-destructivo-suave: #fbe3dc;
 }
 
 /* Anchos de página (especificaciones §4.1). Clases: max-w-formulario, max-w-completo y max-w-acceso.
@@ -129,6 +138,10 @@
   --color-destructivo-hover: #e4907e;
   --color-estado-ok: #6ab23e;
   --color-estado-alerta: #d4a72c;
+  --color-accion-suave: #3b2f20;
+  --color-estado-ok-suave: #293322;
+  --color-estado-alerta-suave: #38321c;
+  --color-destructivo-suave: #40261f;
 
   --bg-base: #1a1a1a;
   --bg-surface: #242424;
@@ -139,4 +152,17 @@
   --border-base: #3a3a3a;
   --border-control: #797974;
   --border-focus: var(--color-accion-texto);
+}
+
+/* Panal: fondo de las páginas de acceso. Decorativo; nunca detrás de un texto */
+.fondo-panal {
+  background-image: url("/panal-claro.svg");
+}
+.dark .fondo-panal {
+  background-image: url("/panal-oscuro.svg");
+}
+
+/* Celda del panal: marco del ícono en EmptyState */
+.hexagono {
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }

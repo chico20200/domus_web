@@ -167,7 +167,7 @@ export function Modal({
           >
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
-                <h2 id={tituloId} className="text-base font-semibold text-primary">
+                <h2 id={tituloId} className="text-lg font-bold tracking-tight text-primary">
                   {titulo}
                 </h2>
                 {ayuda && <InfoTip ayuda={ayuda} />}

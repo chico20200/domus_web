@@ -39,10 +39,10 @@ export function PaginaSinMenu({
     <div className="min-h-screen bg-base">
       {/* Bajo 640 px (E9-T10) el nombre DOMUS queda solo para el lector de pantalla y los
           botones no parten su texto, para que "Administración" o "Mis cajas" quepan a 360 px */}
-      <header className="flex h-14 items-center justify-between gap-2 border-b border-base bg-surface px-4 sm:gap-4 md:px-6">
+      <header className="flex h-16 items-center justify-between gap-2 border-b border-base bg-surface px-4 sm:gap-4 md:px-6">
         <div className="flex items-center gap-3">
-          <img src="/logo_domus.png" alt="" className="size-8" />
-          <span className="font-semibold text-primary max-sm:sr-only">DOMUS</span>
+          <img src="/domus-icono.svg" alt="" className="h-9 w-auto" />
+          <span className="text-lg font-bold text-primary max-sm:sr-only">DOMUS</span>
         </div>
         <div className="flex items-center gap-2 whitespace-nowrap">
           {acciones}
@@ -59,7 +59,7 @@ export function PaginaSinMenu({
       >
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold text-primary">{titulo}</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-primary">{titulo}</h1>
             {ayuda && <InfoTip ayuda={ayuda} />}
           </div>
           {descripcion && <p className="text-sm text-secondary">{descripcion}</p>}

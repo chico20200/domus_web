@@ -182,6 +182,10 @@ export default function ComponentesPage() {
           <Muestra clase="bg-destructivo-hover" nombre="destructivo-hover" />
           <Muestra clase="bg-estado-ok" nombre="estado-ok" />
           <Muestra clase="bg-estado-alerta" nombre="estado-alerta" />
+          <Muestra clase="bg-accion-suave" nombre="accion-suave" />
+          <Muestra clase="bg-estado-ok-suave" nombre="estado-ok-suave" />
+          <Muestra clase="bg-estado-alerta-suave" nombre="estado-alerta-suave" />
+          <Muestra clase="bg-destructivo-suave" nombre="destructivo-suave" />
           <Muestra clase="bg-base" nombre="bg-base" />
           <Muestra clase="bg-surface" nombre="bg-surface" />
           <Muestra clase="bg-surface-2" nombre="bg-surface-2" />

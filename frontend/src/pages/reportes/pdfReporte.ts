@@ -2,6 +2,7 @@ import jsPDF from "jspdf"
 import autoTable from "jspdf-autotable"
 import type { DistribucionResponse, EstadoCajaResponse } from "../../api/reportes.types"
 import { fecha, moneda, porcentaje } from "../../lib/format"
+import { dibujarMarca } from "../../lib/marcaPdf"
 import { armarReporte, type TablaReporte, type TipoValor, type Valor } from "./contenidoReporte"
 
 // Naranja de acción del modo claro (#b26000): con texto blanco da 4,6:1
@@ -28,6 +29,7 @@ export function descargarReporte(dist: DistribucionResponse, estado: EstadoCajaR
   const doc = new jsPDF({ orientation: "landscape" }) as DocConTabla
   const ancho = doc.internal.pageSize.width - MARGEN * 2
 
+  dibujarMarca(doc, MARGEN)
   doc.setFontSize(15)
   doc.text(r.titulo, MARGEN, 16)
   doc.setFontSize(9)

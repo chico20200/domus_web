@@ -46,17 +46,17 @@ export function NotifProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * Tono de cada aviso: ícono y color de estado (§2.3). El color va en el ícono y en la
- * franja izquierda; el texto queda en text-primary para leerse igual en los cuatro.
+ * Tono de cada aviso: ícono y color de estado (§2.3). El color va en el ícono y el
+ * fondo suave; el texto queda en text-primary para leerse igual en los cuatro.
  */
-const TONO: Record<ToastTipo, { icono: LucideIcon; texto: string; franja: string }> = {
-  exito: { icono: CheckCircle, texto: "text-estado-ok", franja: "border-l-estado-ok" },
-  error: { icono: XCircle, texto: "text-destructivo", franja: "border-l-destructivo" },
-  info: { icono: Info, texto: "text-accion-texto", franja: "border-l-accion-texto" },
+const TONO: Record<ToastTipo, { icono: LucideIcon; texto: string; fondo: string }> = {
+  exito: { icono: CheckCircle, texto: "text-estado-ok", fondo: "bg-estado-ok-suave" },
+  error: { icono: XCircle, texto: "text-destructivo", fondo: "bg-destructivo-suave" },
+  info: { icono: Info, texto: "text-accion-texto", fondo: "bg-accion-suave" },
   advertencia: {
     icono: AlertTriangle,
     texto: "text-estado-alerta",
-    franja: "border-l-estado-alerta",
+    fondo: "bg-estado-alerta-suave",
   },
 }
 
@@ -86,17 +86,17 @@ function NotifRenderer({ onCerrarConfirm }: { onCerrarConfirm: () => void }) {
           return (
             <div
               key={t.id}
-              className={`pointer-events-auto flex items-start gap-3 rounded-lg border border-l-4 border-base bg-surface py-3 pr-2 pl-3 shadow-lg motion-safe:animate-aviso-entra ${tono.franja}`}
+              className={`pointer-events-auto flex items-start gap-3 rounded-lg border border-base py-3 pr-2 pl-3 shadow-lg motion-safe:animate-aviso-entra ${tono.fondo}`}
             >
               <span className="flex h-5 shrink-0 items-center">
                 <Icono size={18} aria-hidden="true" className={tono.texto} />
               </span>
-              <p className="flex-1 text-sm text-primary">{t.mensaje}</p>
+              <p className="flex-1 text-base text-primary">{t.mensaje}</p>
               <button
                 type="button"
                 onClick={() => _quitarToast(t.id)}
                 aria-label="Cerrar aviso"
-                className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"
+                className="flex size-8 shrink-0 items-center justify-center rounded-md text-secondary transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-focus"
               >
                 <X size={14} aria-hidden="true" />
               </button>

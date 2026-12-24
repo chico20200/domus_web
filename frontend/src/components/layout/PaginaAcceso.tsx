@@ -23,28 +23,33 @@ interface Props {
 export function PaginaAcceso({ titulo, descripcion, icono, pie, children }: Props) {
   const { isDark, toggleTheme } = useTheme()
   return (
-    <div className="flex min-h-screen flex-col items-center bg-base px-4 py-12">
-      <div className="fixed top-4 right-4">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-base px-4 py-16">
+      <div className="fondo-panal absolute inset-0" aria-hidden="true" />
+      <div className="fixed top-4 right-4 z-10 rounded-lg bg-surface">
         <BotonIcono
           icono={isDark ? Sun : Moon}
           etiqueta={isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
           onClick={toggleTheme}
         />
       </div>
-      <div className="mb-8 flex items-center gap-3">
-        <img src="/logo_domus.png" alt="" className="size-12" />
-        <span className="text-2xl font-semibold text-primary">DOMUS</span>
-      </div>
-      <main className="flex w-full max-w-acceso flex-col gap-6">
+      <main className="relative w-full max-w-acceso">
         <div className="flex flex-col gap-6 rounded-xl border border-base bg-surface p-6">
+          <div className="flex items-center gap-3">
+            <img src="/domus-icono.svg" alt="" className="h-14 w-auto" />
+            <span className="text-3xl font-bold tracking-tight text-primary">DOMUS</span>
+          </div>
           <div className="flex flex-col gap-2">
             {icono}
-            <h1 className="text-xl font-semibold text-primary">{titulo}</h1>
-            {descripcion && <p className="text-sm text-secondary">{descripcion}</p>}
+            <h1 className="text-2xl font-bold tracking-tight text-primary">{titulo}</h1>
+            {descripcion && <p className="text-base text-secondary">{descripcion}</p>}
           </div>
           {children}
+          {pie && (
+            <div className="border-t border-base pt-4 text-center text-base text-secondary">
+              {pie}
+            </div>
+          )}
         </div>
-        {pie && <div className="text-center text-sm text-secondary">{pie}</div>}
       </main>
     </div>
   )

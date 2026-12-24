@@ -128,7 +128,7 @@ export default function LoginPage() {
       {aviso && !error && (
         <div
           role="status"
-          className={`flex gap-3 rounded-lg border-l-[3px] bg-surface-2 p-4 ${aviso.ok ? "border-estado-ok" : "border-estado-alerta"}`}
+          className={`flex gap-3 rounded-lg p-4 ${aviso.ok ? "bg-estado-ok-suave" : "bg-estado-alerta-suave"}`}
         >
           <span className="flex h-5 shrink-0 items-center">
             {aviso.ok ? (

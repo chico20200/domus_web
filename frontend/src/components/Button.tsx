@@ -49,8 +49,8 @@ const VARIANTES: Record<ButtonVariant, string> = {
 const BASE = [
   "inline-flex items-center justify-center",
   // Todas las variantes tienen borde de 1 px (transparente salvo secondary): miden lo mismo
-  "rounded-lg border py-2",
-  "text-sm font-medium",
+  "min-h-11 rounded-lg border py-2 md:min-h-10",
+  "font-semibold",
   "transition-colors cursor-pointer",
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
   "disabled:cursor-not-allowed disabled:opacity-50",
@@ -70,7 +70,7 @@ export function Button({
 }: ButtonProps) {
   const clases = [
     BASE,
-    compacto ? "gap-1.5 px-3 whitespace-nowrap" : "gap-2 px-4",
+    compacto ? "gap-1.5 px-3 text-sm whitespace-nowrap" : "gap-2 px-4 text-base",
     VARIANTES[variant],
     fullWidth ? "w-full" : "",
   ].join(" ")

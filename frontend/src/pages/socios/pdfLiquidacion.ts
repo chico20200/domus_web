@@ -2,6 +2,7 @@ import jsPDF from "jspdf"
 import autoTable from "jspdf-autotable"
 import type { Liquidacion, LiquidacionGuardada } from "../../api/salida.types"
 import { fecha, hoyISO, moneda } from "../../lib/format"
+import { dibujarMarca } from "../../lib/marcaPdf"
 
 /*
  * PDF de la liquidación de salida (Etapa 7, T7; especificaciones §12): lo que recibe, lo
@@ -42,6 +43,7 @@ export function armarPdfLiquidacion(l: LiquidacionGuardada, nombreCaja: string):
   const creditos = l.detalle.creditos ?? []
   const solicitudes = l.detalle.solicitudes ?? []
 
+  dibujarMarca(doc, MARGEN)
   doc.setFontSize(16)
   doc.text("Liquidación de salida", MARGEN, 18)
   doc.setFontSize(10)
