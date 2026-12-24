@@ -73,9 +73,9 @@ export function CampoComprobante({
           />
         </div>
       )}
-      <p className="text-xs text-secondary">{ayuda} Sin la foto no se puede registrar.</p>
+      <p className="text-sm text-secondary">{ayuda} Sin la foto no se puede registrar.</p>
       {(error || (!valor && errorExterno)) && (
-        <p className="text-xs text-destructivo" role="alert">
+        <p className="text-sm text-destructivo" role="alert">
           {error || errorExterno}
         </p>
       )}

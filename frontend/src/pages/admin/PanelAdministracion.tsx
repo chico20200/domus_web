@@ -122,7 +122,7 @@ function TablaCajas({ cajas, onCambio }: { cajas: CajaAdmin[]; onCambio: () => P
           <span className="flex flex-col items-start gap-1">
             <Badge label="Bloqueada" tono="destructivo" icon={Lock} />
             {c.estado_motivo && (
-              <span className="max-w-64 text-xs whitespace-normal text-secondary">
+              <span className="max-w-64 text-sm whitespace-normal text-secondary">
                 {conPunto(c.estado_motivo)}
                 {c.estado_cambiado_en && ` Desde el ${fecha(c.estado_cambiado_en)}.`}
               </span>
@@ -240,7 +240,7 @@ function TablaCuentas({
               <ShieldCheck size={16} className="text-accion-texto" aria-label="Administrador" />
             )}
           </span>
-          <span className={c.nombre ? "text-xs text-secondary" : "text-xs text-muted"}>
+          <span className={c.nombre ? "text-sm text-secondary" : "text-sm text-muted"}>
             {c.nombre || "Sin nombre"}
           </span>
         </span>
@@ -258,7 +258,7 @@ function TablaCuentas({
         <span className="flex flex-col items-start gap-1">
           <Badge label={ESTADO_USUARIO[c.estado].etiqueta} tono={ESTADO_USUARIO[c.estado].tono} />
           {c.estado === "bloqueada" && c.motivo && (
-            <span className="max-w-64 text-xs whitespace-normal text-secondary">
+            <span className="max-w-64 text-sm whitespace-normal text-secondary">
               {conPunto(c.motivo)} Desde el {fecha(c.desde)}.
             </span>
           )}

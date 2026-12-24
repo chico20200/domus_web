@@ -111,7 +111,7 @@ export function PagoAdelantadoModal({
                     <span className="text-primary">Cuota {p.numero_cuota}</span>
                     <span className="text-primary tabular-nums">{moneda(p.capital)}</span>
                   </span>
-                  <span className="text-xs text-secondary">
+                  <span className="text-sm text-secondary">
                     {p.interes_condonado > 0
                       ? `Queda pagada; se condonan ${moneda(p.interes_condonado)} de interés`
                       : `Quedan ${moneda(p.resta_capital)} de capital + ${moneda(p.interes)} de interés, en su mes`}
@@ -137,7 +137,7 @@ export function PagoAdelantadoModal({
           error={errorFoto}
         />
 
-        <p className="flex gap-2 text-xs text-secondary">
+        <p className="flex gap-2 text-sm text-secondary">
           <Info size={14} className="mt-px shrink-0" aria-hidden="true" />
           El capital se aplica desde la última cuota hacia atrás. Las cuotas que se cubren enteras
           no cobran interés; la que queda a medias conserva su interés completo.

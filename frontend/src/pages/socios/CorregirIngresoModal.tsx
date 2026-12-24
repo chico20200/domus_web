@@ -176,7 +176,7 @@ function Historial({ correcciones }: { correcciones: CorreccionIngreso[] }) {
   if (correcciones.length === 0) return null
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-xs font-medium text-secondary">Correcciones anteriores</h3>
+      <h3 className="text-sm font-medium text-secondary">Correcciones anteriores</h3>
       <ul className="flex flex-col gap-2">
         {correcciones.map((c) => (
           <li key={c.id} className="flex flex-col gap-1 rounded-lg bg-surface-2 px-3 py-2 text-sm">
@@ -184,7 +184,7 @@ function Historial({ correcciones }: { correcciones: CorreccionIngreso[] }) {
               Del {fecha(c.fecha_anterior)} al {fecha(c.fecha_nueva)}
             </span>
             <span className="text-secondary">{c.motivo}</span>
-            <span className="text-xs text-muted">
+            <span className="text-sm text-muted">
               {fecha(c.creado_en)}
               {c.corregido_por_nombre ? ` · ${c.corregido_por_nombre}` : ""}
             </span>

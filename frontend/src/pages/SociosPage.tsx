@@ -168,7 +168,7 @@ function Socios({
                     {s.nombre} {s.apellido}
                   </span>
                   {s.user_id && (
-                    <span className="flex items-center gap-1 text-xs text-secondary">
+                    <span className="flex items-center gap-1 text-sm text-secondary">
                       <Link2 size={12} aria-hidden="true" />
                       Vinculado a una cuenta de DOMUS
                     </span>
@@ -188,7 +188,7 @@ function Socios({
                 s.telefono || s.email ? (
                   <div className="flex flex-col">
                     {s.telefono && <span className="tabular-nums">{s.telefono}</span>}
-                    {s.email && <span className="text-xs text-secondary">{s.email}</span>}
+                    {s.email && <span className="text-sm text-secondary">{s.email}</span>}
                   </div>
                 ) : (
                   <span className="text-muted">—</span>

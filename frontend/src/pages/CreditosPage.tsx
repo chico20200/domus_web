@@ -190,7 +190,7 @@ function Creditos({
                   >
                     {nombreSocio(c.socios)}
                   </button>
-                  <span className="text-xs text-secondary">
+                  <span className="text-sm text-secondary">
                     {c.plazo_meses} meses · {porcentaje(c.tasa_interes)}
                   </span>
                 </div>

@@ -122,7 +122,7 @@ function Fondos({ cajaId }: { cajaId: string }) {
                   <button type="button" onClick={() => setSeleccionado(f.id)} className={enlace}>
                     {f.nombre}
                   </button>
-                  {f.descripcion && <span className="text-xs text-secondary">{f.descripcion}</span>}
+                  {f.descripcion && <span className="text-sm text-secondary">{f.descripcion}</span>}
                 </div>
               ),
             },

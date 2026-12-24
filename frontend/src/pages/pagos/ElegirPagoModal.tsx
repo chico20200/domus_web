@@ -69,7 +69,7 @@ export function ElegirPagoModal({ nombreSocio, cuotaMensual, onCerrar, onContinu
                 </span>
                 <span className="flex flex-col gap-1">
                   <span className="text-sm font-medium text-primary">{TIPO_PAGO[t].etiqueta}</span>
-                  <span className="text-xs text-secondary">{TIPO_PAGO[t].explicacion}</span>
+                  <span className="text-sm text-secondary">{TIPO_PAGO[t].explicacion}</span>
                 </span>
               </label>
             )

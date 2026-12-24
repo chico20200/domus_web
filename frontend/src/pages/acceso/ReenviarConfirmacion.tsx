@@ -68,7 +68,7 @@ export function ReenviarConfirmacion({ email }: { email: string }) {
       </div>
       <p
         role="status"
-        className={`text-xs empty:hidden ${resultado?.tono === "error" ? "text-destructivo" : "text-secondary"}`}
+        className={`text-sm empty:hidden ${resultado?.tono === "error" ? "text-destructivo" : "text-secondary"}`}
       >
         {resultado?.texto}
         {resultado?.iniciarSesion && (

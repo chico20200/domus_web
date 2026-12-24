@@ -217,7 +217,7 @@ export function AbonoModal({
             error={errores.foto}
           />
 
-          <p className="flex gap-2 text-xs text-secondary">
+          <p className="flex gap-2 text-sm text-secondary">
             <Info size={14} className="mt-px shrink-0" aria-hidden="true" />
             El abono se aplica primero al capital. La cuota sigue pendiente hasta cubrirla completa.
           </p>

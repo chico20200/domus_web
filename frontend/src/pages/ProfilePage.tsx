@@ -132,7 +132,7 @@ export default function ProfilePage() {
               ["Correo", correo],
             ].map(([etiqueta, valor]) => (
               <div key={etiqueta} className="flex flex-col gap-1">
-                <dt className="text-xs text-secondary">{etiqueta}</dt>
+                <dt className="text-sm text-secondary">{etiqueta}</dt>
                 <dd className={valor ? "text-sm text-primary" : "text-sm text-muted"}>
                   {valor || "Sin registrar"}
                 </dd>

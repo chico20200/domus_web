@@ -368,7 +368,7 @@ function Fila({
           {moneda(monto)}
         </dd>
       </div>
-      <p className="text-xs text-secondary">{detalle}</p>
+      <p className="text-sm text-secondary">{detalle}</p>
     </div>
   )
 }
@@ -423,7 +423,7 @@ function Historial({
   }
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-xs font-medium text-secondary">
+      <h3 className="text-sm font-medium text-secondary">
         {sinVista ? "Sus liquidaciones" : "Salidas anteriores"}
       </h3>
       <ul className="flex flex-col gap-2">
