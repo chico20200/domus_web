@@ -36,6 +36,23 @@ end $$;
 create function pg_temp.anotar(p_caso text, p_ok boolean, p_detalle text) returns void
 language sql as $$ insert into resultados (caso, ok, detalle) values (p_caso, p_ok, coalesce(p_detalle, 'null')) $$;
 
+-- Desde la 038 todo registro de dinero lleva la foto del comprobante. Esta la pone en el
+-- bucket (como lo haría Storage) en la carpeta del socio o del fondo y devuelve su ruta.
+create function pg_temp.foto(p_tipo text, p_id uuid) returns text
+language plpgsql security definer as $$
+declare v_caja uuid; v_carpeta text; v_ruta text;
+begin
+  case p_tipo
+    when 'cuenta' then select caja_id, socio_id::text into v_caja, v_carpeta from public.cuentas_ahorro where id = p_id;
+    when 'credito' then select caja_id, socio_id::text into v_caja, v_carpeta from public.creditos where id = p_id;
+    when 'socio' then select caja_id, id::text into v_caja, v_carpeta from public.socios where id = p_id;
+    when 'fondo' then select caja_id, 'fondos/' || id into v_caja, v_carpeta from public.fondos_caja where id = p_id;
+  end case;
+  v_ruta := v_caja || '/' || v_carpeta || '/' || gen_random_uuid() || '.jpg';
+  insert into storage.objects (bucket_id, name) values ('comprobantes', v_ruta);
+  return v_ruta;
+end $$;
+
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 do $casos$
@@ -74,6 +91,7 @@ begin
   values (caja, ana, 200, 12, 2) returning id into sol2;
   insert into public.creditos (caja_id, socio_id, monto_solicitado, tasa_interes, plazo_meses)
   values (caja, ana, 100, 12, 1) returning id into activo;
+  perform set_config('role', 'postgres', true);
   update public.creditos set estado = 'activo', fecha_desembolso = hoy, fecha_vencimiento = hoy + 30,
          updated_at = now() where id = activo;
   perform pg_temp.como(coord_b);
@@ -124,7 +142,7 @@ begin
   e := pg_temp.error_de(format('update public.creditos set estado = %L, fecha_desembolso = %L, fecha_vencimiento = %L, updated_at = now() where id = %L',
     'activo', hoy, hoy + 90, sol));
   perform pg_temp.anotar('No se aprueba después', e like 'DM409%rechazada%', e);
-  e := pg_temp.error_de(format('select public.registrar_pago_credito(%L, %L, 0, 1, 100, 3, %L)', caja, sol, 'cuota'));
+  e := pg_temp.error_de(format('select public.registrar_pago_credito(%L, %L, 0, 1, 100, 3, %L, pg_temp.foto(''credito'', %2$L))', caja, sol, 'cuota'));
   perform pg_temp.anotar('No recibe pagos', e like 'DM4%', e);
   perform set_config('role', 'postgres', true);
   e := pg_temp.error_de(format('update public.creditos set motivo_rechazo = %L where id = %L', 'Cambiado por el servidor', sol));

@@ -62,6 +62,23 @@ end $$;
 create function pg_temp.anotar(p_caso text, p_ok boolean, p_detalle text) returns void
 language sql as $$ insert into resultados (caso, ok, detalle) values (p_caso, p_ok, p_detalle) $$;
 
+-- Desde la 038 todo registro de dinero lleva la foto del comprobante. Esta la pone en el
+-- bucket (como lo haría Storage) en la carpeta del socio o del fondo y devuelve su ruta.
+create function pg_temp.foto(p_tipo text, p_id uuid) returns text
+language plpgsql security definer as $$
+declare v_caja uuid; v_carpeta text; v_ruta text;
+begin
+  case p_tipo
+    when 'cuenta' then select caja_id, socio_id::text into v_caja, v_carpeta from public.cuentas_ahorro where id = p_id;
+    when 'credito' then select caja_id, socio_id::text into v_caja, v_carpeta from public.creditos where id = p_id;
+    when 'socio' then select caja_id, id::text into v_caja, v_carpeta from public.socios where id = p_id;
+    when 'fondo' then select caja_id, 'fondos/' || id into v_caja, v_carpeta from public.fondos_caja where id = p_id;
+  end case;
+  v_ruta := v_caja || '/' || v_carpeta || '/' || gen_random_uuid() || '.jpg';
+  insert into storage.objects (bucket_id, name) values ('comprobantes', v_ruta);
+  return v_ruta;
+end $$;
+
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 create temp table ids (tes uuid, caja uuid, ficha uuid, cuenta uuid, credito uuid) on commit drop;
@@ -195,16 +212,17 @@ begin
   perform pg_temp.anotar('Nadie edita a mano el saldo de un crédito', e = '42501', e);
   e := pg_temp.error_de(format('update public.creditos set estado = ''pagado'' where id = %L', i.credito));
   perform pg_temp.anotar('Un crédito pendiente no pasa a pagado', e = 'DM400', e);
-  e := pg_temp.error_de(format('update public.creditos set estado = ''activo'' where id = %L', i.credito));
-  perform pg_temp.anotar('Aprobar sin fechas: rechazado', e = 'DM400', e);
+  -- Desde la 038, aprobar es aprobar_credito con la foto del desembolso
   e := pg_temp.error_de(format('update public.creditos set estado = ''activo'', fecha_desembolso = ''2025-02-01'', fecha_vencimiento = ''2025-05-01'' where id = %L', i.credito));
-  t := (select estado || ' ' || (aprobado_por = i.tes) from public.creditos where id = i.credito);
-  perform pg_temp.anotar('Aprobar con fechas: activo y queda quién aprobó', e = 'sin error' and t = 'activo true', e || ' → ' || coalesce(t, 'nada'));
+  perform pg_temp.anotar('Aprobar con un update directo: rechazado', e = 'DM400', e);
+  e := pg_temp.error_de(format('select public.aprobar_credito(%L, %L, ''2025-02-01'', pg_temp.foto(''credito'', %2$L))', i.caja, i.credito));
+  t := (select estado || ' ' || (aprobado_por = i.tes) || ' ' || fecha_vencimiento from public.creditos where id = i.credito);
+  perform pg_temp.anotar('Aprobar con foto: activo, con fechas y quién aprobó', e = 'sin error' and t = 'activo true 2025-05-01', e || ' → ' || coalesce(t, 'nada'));
   e := pg_temp.error_de(format('update public.creditos set fecha_desembolso = ''2024-01-01'' where id = %L', i.credito));
   perform pg_temp.anotar('Cambiar la fecha de un crédito ya aprobado: rechazado', e = 'DM400', e);
   e := pg_temp.error_de(format('update public.creditos set estado = ''pendiente'' where id = %L', i.credito));
   perform pg_temp.anotar('Un crédito activo no vuelve a pendiente', e = 'DM400', e);
-  e := pg_temp.error_de(format('select public.registrar_pago_credito(%L, %L, 309, 1, 100, 3, ''cuota'')', i.caja, i.credito));
+  e := pg_temp.error_de(format('select public.registrar_pago_credito(%L, %L, 309, 1, 100, 3, ''cuota'', pg_temp.foto(''credito'', %2$L))', i.caja, i.credito));
   t := (select saldo_pendiente::text from public.creditos where id = i.credito);
   perform pg_temp.anotar('El pago por la función sigue funcionando', e = 'sin error' and t = '206.00', e || ' → ' || coalesce(t, 'nada'));
   e := pg_temp.error_de(format('insert into public.pagos_credito (caja_id, credito_id, numero_cuota, monto_pagado, monto_capital, monto_interes, registrado_por) values (%L, %L, 2, 1, 1, 0, %L)', i.caja, i.credito, i.tes));
@@ -218,12 +236,12 @@ begin
   perform pg_temp.anotar('Nadie edita a mano el saldo de una cuenta', e = '42501', e);
   e := pg_temp.error_de(format('insert into public.transacciones (caja_id, cuenta_id, tipo, monto, saldo_anterior, saldo_posterior, registrado_por) values (%L, %L, ''deposito'', 10, 0, 10, %L)', i.caja, i.cuenta, i.tes));
   perform pg_temp.anotar('Nadie inserta movimientos a mano', e = '42501', e);
-  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, ''deposito'', 40)', i.caja, i.cuenta));
+  e := pg_temp.error_de(format('select public.registrar_movimiento(%L, %L, ''deposito'', 40, pg_temp.foto(''cuenta'', %2$L))', i.caja, i.cuenta));
   t := (select saldo::text from public.cuentas_ahorro where id = i.cuenta);
   perform pg_temp.anotar('El depósito por la función sigue funcionando', e = 'sin error' and t = '40.00', e || ' → ' || coalesce(t, 'nada'));
   e := pg_temp.error_de(format('update public.cuentas_ahorro set estado = ''cerrada'' where id = %L', i.cuenta));
   perform pg_temp.anotar('Cerrar una cuenta con saldo: rechazado', e = 'DM400', e);
-  perform public.registrar_movimiento(i.caja, i.cuenta, 'retiro', 40);
+  perform public.registrar_movimiento(i.caja, i.cuenta, 'retiro', 40, pg_temp.foto('cuenta', i.cuenta));
   e := pg_temp.error_de(format('update public.cuentas_ahorro set estado = ''cerrada'' where id = %L', i.cuenta));
   t := (select estado || ' ' || (fecha_cierre is not null) from public.cuentas_ahorro where id = i.cuenta);
   perform pg_temp.anotar('Cerrar una cuenta en 0: cerrada y con fecha de cierre', e = 'sin error' and t = 'cerrada true', e || ' → ' || coalesce(t, 'nada'));

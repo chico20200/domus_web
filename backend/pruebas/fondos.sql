@@ -33,6 +33,23 @@ end $$;
 create function pg_temp.anotar(p_caso text, p_ok boolean, p_detalle text) returns void
 language sql as $$ insert into resultados (caso, ok, detalle) values (p_caso, p_ok, p_detalle) $$;
 
+-- Desde la 038 todo registro de dinero lleva la foto del comprobante. Esta la pone en el
+-- bucket (como lo haría Storage) en la carpeta del socio o del fondo y devuelve su ruta.
+create function pg_temp.foto(p_tipo text, p_id uuid) returns text
+language plpgsql security definer as $$
+declare v_caja uuid; v_carpeta text; v_ruta text;
+begin
+  case p_tipo
+    when 'cuenta' then select caja_id, socio_id::text into v_caja, v_carpeta from public.cuentas_ahorro where id = p_id;
+    when 'credito' then select caja_id, socio_id::text into v_caja, v_carpeta from public.creditos where id = p_id;
+    when 'socio' then select caja_id, id::text into v_caja, v_carpeta from public.socios where id = p_id;
+    when 'fondo' then select caja_id, 'fondos/' || id into v_caja, v_carpeta from public.fondos_caja where id = p_id;
+  end case;
+  v_ruta := v_caja || '/' || v_carpeta || '/' || gen_random_uuid() || '.jpg';
+  insert into storage.objects (bucket_id, name) values ('comprobantes', v_ruta);
+  return v_ruta;
+end $$;
+
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 do $casos$
@@ -43,7 +60,7 @@ declare
   otro uuid := 'd0000000-0000-4000-8000-0000000000b4';
   caja uuid; caja2 uuid; fondo uuid; fondo2 uuid;
   e text; v_saldo numeric; n int; t text;
-  mover text := 'select public.registrar_movimiento_fondo(%L, %L, %L, %s, %L)';
+  mover text := 'select public.registrar_movimiento_fondo(%L, %L, %L, %s, %L, pg_temp.foto(''fondo'', %2$L))';
 begin
   insert into auth.users (id, email, aud, role) values
     (coord, 'coord.fondos@prueba.domus', 'authenticated', 'authenticated'),
@@ -121,7 +138,7 @@ begin
   perform pg_temp.anotar('Renombrar', e = 'sin error' and t = 'Fondo de eventos / Fiestas', e || ', ' || t);
   e := pg_temp.error_de(format('select public.cambiar_estado_fondo(%L, %L, false)', caja, fondo));
   perform pg_temp.anotar('Cerrar con saldo: rechazado', e = 'DM409', e);
-  perform public.registrar_movimiento_fondo(caja, fondo, 'retiro', 60, 'Cierre del fondo');
+  perform public.registrar_movimiento_fondo(caja, fondo, 'retiro', 60, 'Cierre del fondo', pg_temp.foto('fondo', fondo));
   e := pg_temp.error_de(format('select public.cambiar_estado_fondo(%L, %L, false)', caja, fondo));
   perform pg_temp.anotar('Cerrar en $0', e = 'sin error' and not (select activo from public.fondos_caja where id = fondo), e);
   e := pg_temp.error_de(format(mover, caja, fondo, 'deposito', 10, 'Multa'));
